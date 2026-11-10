@@ -212,15 +212,22 @@ const ATT = { 1:{ n:'Absent', cls:'abs', ico:'✖' }, 2:{ n:'Dispensé', cls:'di
 const isOff = a => a === 1 || a === 2;
 const attOf = (n, sid) => lesson(n).att[sid] || 0;
 function res(n, sid){ return (S.results[n] && S.results[n][sid]) || null; }
+/* Chaque case saisie (une saisie, ou un essai d'une saisie) garde l'heure de sa dernière modification :
+   r.b = heure de base, r.t[saisie] = dixièmes de seconde depuis r.b (tableau par essai).
+   La fusion se fait CASE PAR CASE : un élève peut saisir sur plusieurs tablettes et l'enseignant en dépannage. */
+function touch(r, key, k){
+  if (!r.b) r.b = now(); r.t = r.t || {}; const rel = Math.max(0, Math.round((now() - r.b) / 100)) + 1;
+  if (k == null) r.t[key] = rel; else { const a = Array.isArray(r.t[key]) ? r.t[key] : (r.t[key] = []); a[k] = rel; }
+}
 function setRes(n, sid, fn){
   S.results[n] = S.results[n] || {};
   const r = S.results[n][sid] = S.results[n][sid] || { v:{} };
-  fn(r); r.ts = now(); r.d = ROOT.deviceId; save();
+  fn(r); r.ts = now(); r.d = ROOT.deviceId; r.s = 0; save();       // s = 0 : modifié depuis le dernier envoi
 }
 function setVal(n, sid, f, k, v){
   setRes(n, sid, r => {
-    if (f.per === 'try') { const a = r.v[f.id] = r.v[f.id] || []; while (a.length < tries(n)) a.push(null); a[k] = v; }
-    else r.v[f.id] = v;
+    if (f.per === 'try') { const a = r.v[f.id] = r.v[f.id] || []; while (a.length < tries(n)) a.push(null); a[k] = v; touch(r, f.id, k); }
+    else { r.v[f.id] = v; touch(r, f.id); }
   });
 }
 function rawVal(n, sid, f, k){ const v = res(n, sid)?.v?.[f.id]; if (f.per === 'try') return v ? (v[k] ?? null) : null; return v ?? null; }
@@ -1089,17 +1096,40 @@ function applySeance(p){
   go('home');
   return 'done';
 }
+/* Saisies envoyées : la leçon en cours + toute fiche d'une autre leçon modifiée depuis son dernier envoi
+   (ex. la tablette a reçu la leçon suivante avant d'avoir envoyé la précédente). Fiches de toutes les tablettes
+   passées par cet appareil, pas seulement celles créées ici. */
 function buildMine(all){
   const R = {}; let count = 0; const cur = curLesson();
-  Object.entries(S.results).forEach(([n, byS]) => { if (!all && +n !== cur) return;
-    Object.entries(byS).forEach(([sid, r]) => { if (r.d === ROOT.deviceId) { (R[n] = R[n] || {})[sid] = r; count++; } }); });
+  Object.entries(S.results).forEach(([n, byS]) => Object.entries(byS).forEach(([sid, r]) => {
+    if (all || +n === cur || !r.s) { (R[n] = R[n] || {})[sid] = r; count++; } }));
   return { pkt:{ k:'res', a:CFG.id, an:CFG.name, cid:S.id, from:ROOT.deviceId, at:now(), R }, count };
+}
+/* cases d'une fiche → { clé : { v, t } } (t = heure absolue ; anciennes fiches : heure de la fiche) */
+function cellsOf(r){
+  const out = {}, V = r.v || {}, T = r.t || {}, base = r.b || 0, abs = (rel, v) => rel != null && base ? base + (rel - 1) * 100 : (v == null ? 0 : (r.ts || 0));
+  Object.keys(V).forEach(key => { const f = fieldById(key), x = V[key];
+    if (f && f.per === 'try' && Array.isArray(x)) x.forEach((v, k) => { out[key + '#' + k] = { v, t: abs(Array.isArray(T[key]) ? T[key][k] : null, v) }; });
+    else out[key] = { v: x, t: abs(Array.isArray(T[key]) ? null : T[key], x) }; });
+  return out;
+}
+function recordOf(cells, extra){
+  const ts = Object.values(cells).map(c => c.t).filter(t => t > 0), b = ts.length ? Math.min(...ts) : now(), r = { ...extra, v:{}, t:{}, b };
+  Object.entries(cells).forEach(([key, c]) => { const rel = c.t > 0 ? Math.round((c.t - b) / 100) + 1 : null, m = key.match(/^(.*)#(\d+)$/);
+    if (m && fieldById(m[1])) { const a = r.v[m[1]] = r.v[m[1]] || [], t = r.t[m[1]] = r.t[m[1]] || []; a[+m[2]] = c.v; t[+m[2]] = rel; }
+    else { r.v[key] = c.v; r.t[key] = rel; } });
+  Object.keys(r.v).forEach(k => { if (Array.isArray(r.v[k]) && fieldById(k)?.per === 'try') { for (let i = 0; i < r.v[k].length; i++) if (r.v[k][i] === undefined) r.v[k][i] = null; } });
+  return r;
 }
 function mergeRes(R){
   let n = 0;
   Object.entries(R || {}).forEach(([l, byS]) => Object.entries(byS || {}).forEach(([sid, r]) => {
     S.results[l] = S.results[l] || {}; const cur = S.results[l][sid];
-    if (!cur || (r.ts || 0) > (cur.ts || 0)) { S.results[l][sid] = r; n++; } }));
+    if (!cur) { S.results[l][sid] = recordOf(cellsOf(r), { ts: r.ts || now(), d: r.d }); n++; }
+    else { const A = cellsOf(cur), B = cellsOf(r); let ch = false;
+      Object.entries(B).forEach(([key, c]) => { const a = A[key]; if (!a || c.t > a.t) { if (!a || JSON.stringify(a.v) !== JSON.stringify(c.v)) ch = true; A[key] = c; } });   // la case la plus récente gagne
+      if (ch) { S.results[l][sid] = recordOf(A, { ts: Math.max(cur.ts || 0, r.ts || 0), d: cur.d }); n++; } }
+    if (lesson(l).att[sid] === 1 && res(l, sid)) delete lesson(l).att[sid]; }));   // absent rattrapé
   return n;
 }
 async function applyPacket(p){
@@ -1121,7 +1151,8 @@ function viewSend(){
     <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn" data-action="fileMine">📤 Partager en fichier (AirDrop…) à la place</button></div>`;
 }
 async function afterSend(){
-  const payload = await encodePacket(buildMine().pkt);
+  const { pkt } = buildMine(); Object.values(S.results).forEach(byS => Object.values(byS).forEach(r => { r.s = 1; })); save();   // marquées envoyées
+  const payload = await encodePacket(pkt);
   const area = $('#qr-area'); if (!area) return;
   showQRSeries(chunkQR(payload, 'R', 300), area, '');
 }
@@ -1310,7 +1341,7 @@ const ACT = {
   stuDetail: d => stuDetail(d.sid),
   excel: () => exportExcel(),
   backup: () => downloadBackup(),
-  fileMine: () => downloadJSON(buildMine().pkt, `${CFG.short}-saisies-${ROOT.deviceId}.json`),
+  fileMine: () => downloadJSON(buildMine(true).pkt, `${CFG.short}-saisies-${ROOT.deviceId}.json`),
   fileSeance: () => downloadJSON(buildSeance(curLesson()), `${CFG.short}-lecon-${curLesson()}.json`),
   setPin: async () => { const v = await textBox('Nouveau code (4 chiffres)', ''); if (v == null) return; if (!/^\d{4}$/.test(v)) return toast('4 chiffres, s\'il vous plaît'); ROOT.pin = v; save(); toast('✓ Code modifié'); },
   clearLesson: async () => { if (await confirmBox('Effacer les saisies de la leçon ' + curLesson() + ' ?', 'Action définitive pour cette classe.', 'Effacer', true)) { delete S.results[curLesson()]; save(); rerender(); } },
