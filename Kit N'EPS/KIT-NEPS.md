@@ -1,6 +1,6 @@
 # Kit N'EPS — module pour construire une appli EPS « tablette enseignant ↔ tablettes élèves »
 
-**Version du socle : 1.4.0 (novembre 2026)** — 1.1 : fil rouge / fil bleu activables, QR d'accès à l'appli · 1.2 : bascule Élève / Prof · 1.3 : cahier des charges du présentiel (voir section 1 bis) · 1.3.1 : fusion des saisies case par case (correctif) · 1.4 : vidéo différée d'un passage et miroir différé (repris de RelaisZ, section 1 ter) · Quentin Delisle · N'EPS numérique
+**Version du socle : 1.5.0 (novembre 2026)** — 1.1 : fil rouge / fil bleu activables, QR d'accès à l'appli · 1.2 : bascule Élève / Prof · 1.3 : cahier des charges du présentiel (voir section 1 bis) · 1.3.1 : fusion des saisies case par case (correctif) · 1.4 : vidéo différée d'un passage et miroir différé (repris de RelaisZ, section 1 ter) · 1.5 : navigation enseignant reprise de Musculation 1.9 (section 1 quater) · Quentin Delisle · N'EPS numérique
 Socle issu des applis **Biathlon 5 s** (v8.9.5, avec Gwilherm Rocher) et **Musculation** (v1.5.2).
 
 > **Pour Claude.** Quand Quentin t'envoie ce kit (zip, dossier connecté ou pièce jointe) avec une demande du type
@@ -52,6 +52,28 @@ outils-claude/test-appli.js   test automatique de bout en bout (Playwright)
 | Droit à l'image (RGPD) | **rien n'est enregistré ni envoyé** : la vidéo reste en mémoire le temps de l'observation et disparaît en fermant ; le miroir ne garde que les dernières secondes. Masquable par l'enseignant (Paramètres du cycle → Fonctions affichées → « Vidéo différée des passages »). |
 
 Compatibilité : iPad (Safari 14.5+), Android (Chrome) ; caméra arrière par défaut. Si l'appareil ne sait pas filmer, un message le dit et le reste de l'appli fonctionne.
+
+### 1 quater. Navigation enseignant (version 1.5, reprise de Musculation 1.9)
+
+Le menu enseignant n'a plus que **trois entrées**, pensées pour travailler le jour J :
+
+| Entrée | Contenu |
+|---|---|
+| 🛠 **Préparer le cycle** (ou la séance) | Classe & élèves · Groupes · Paramètres du cycle (réglages de l'activité, fonctions affichées, fils rouges, nouveau cycle) · Cibles |
+| 📅 **Mes leçons** | une tuile par leçon : 📝 à préparer · ▶️ en cours (nombre de fiches reçues) · ✅ terminée · 📍 leçon choisie. Toucher une tuile ouvre **🧰 Ma leçon**. En mode séance : un seul gros bouton « Ma séance ». |
+| 📊 **Suivi et bilans** | Résultats · Bilan par leçon · Classement · Fils rouges · Notes · Export & sauvegarde |
+
+**🧰 Ma leçon** : en-tête avec la leçon, son état et un sélecteur 1…N (on change de leçon sans quitter l'outil ouvert), puis les outils
+**dans l'ordre du déroulement** : ✏️ Réglages de la leçon (titre, essais, évaluation) → ✅ Appel → 🎭 Rôles du jour → 📲 Envoyer la leçon (QR)
+→ ✍️ Saisie (dépannage) · ⏱ Outils de séance → 📥 Récupérer les saisies → 🏁 Bilan de la leçon. Chaque écran se termine par un bouton
+**« Suivant : … → »** ; le bilan propose « ▶ Préparer la leçon suivante ». Des onglets en haut permettent de sauter directement à un outil ;
+« ← Menu enseignant » et « 🧰 Outils de la leçon » ramènent en arrière (depuis la saisie de dépannage et les outils : bouton « 🧰 Leçon n » en haut).
+
+« 🏁 Marquer la leçon terminée » sert de **repère** (✅ dans Mes leçons, compteur « x/N leçons terminées ») : **rien n'est figé**, les saisies
+restent modifiables et les QR des retardataires sont acceptés ; « ↺ Remettre en cours » annule. Une leçon passe « en cours » dès l'appel, le QR ou une saisie reçue.
+
+Code : `PSECT` (rubriques), `PTABS` (outils), `lessonStatus`, `profHub`, `profFin`, `flowNext` dans `d_views.js` ; actions `openLesson`, `endLesson`.
+Ajouter un outil dans un `specifique.js` : une entrée dans `PTABS`, son nom dans la liste `tabs` de la bonne rubrique de `PSECT`, sa vue dans `viewProf`.
 
 **Fixe (socle)** — repris des applis existantes, identique d'une appli à l'autre :
 

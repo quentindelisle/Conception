@@ -17,6 +17,9 @@ feedback élève (graphiques, conseils, ressources), double évaluation élève 
 groupes variés, rattrapage d'une leçon pour un absent, vidéo différée d'un passage (critères cochables sur la vidéo,
 rien n'est enregistré) et miroir différé, outils de séance, signature et logo.
 
+**Côté enseignant** (v1.5, comme Musculation) : un menu en trois entrées — Préparer le cycle · Mes leçons (une tuile par leçon,
+qui ouvre les outils de la leçon dans l'ordre : appel → rôles → QR → saisie → récupérer → bilan, avec un bouton « Suivant ») · Suivi et bilans.
+
 **Ce qui change** : uniquement `socle/activite.js`. L'exemple fourni est un Biathlon 5 s complet : ouvre
 `socle/index.html` depuis un serveur (ou en ligne) pour le voir fonctionner.
 

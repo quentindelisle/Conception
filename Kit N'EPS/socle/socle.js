@@ -774,6 +774,7 @@ function go(view, opts={}){ Object.assign(UI, opts); UI.view = view; render(); w
 function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); }
 const homeBtn = `<button class="btn small" data-action="go" data-view="home">⌂ Accueil</button>`;
 const menuBtn = `<button class="btn small" data-action="tab" data-tab="menu">☰ Menu</button>`;
+const hubBtn = () => `<button class="btn small" data-action="tab" data-tab="hub">🧰 ${SEANCE ? 'Ma séance' : 'Leçon ' + curLesson()}</button>`;
 function render(){
   stopScan();
   let v = UI.view; const m = $('#main');
@@ -784,11 +785,11 @@ function render(){
   if (prof && !UI.profUnlocked && !['home','tools','tool','saisie','entry'].includes(v)) v = UI.view = 'home';
   if (prof && UI.profUnlocked && v === 'home') { v = UI.view = 'prof'; UI.profTab = 'menu'; }
   if (v === 'home') { setTop(CFG.name, prof ? 'Tablette enseignant' : 'Tablette élève'); m.innerHTML = prof ? viewHomeProfLocked() : viewHomeEleve(); }
-  else if (v === 'saisie') { setTop('Saisie · ' + lessonLabel(curLesson()), className(), prof && UI.profUnlocked ? menuBtn : homeBtn); m.innerHTML = viewSaisie(); }
-  else if (v === 'tools') { setTop('🧰 Outils', className(), prof && UI.profUnlocked ? menuBtn : homeBtn); m.innerHTML = viewTools(); }
+  else if (v === 'saisie') { setTop('Saisie · ' + lessonLabel(curLesson()), className(), prof && UI.profUnlocked ? hubBtn() : homeBtn); m.innerHTML = viewSaisie(); }
+  else if (v === 'tools') { setTop('🧰 Outils', className(), prof && UI.profUnlocked ? hubBtn() : homeBtn); m.innerHTML = viewTools(); }
   else if (v === 'tool') { const T = TOOL_DEFS[UI.tool]; setTop(T.ico + ' ' + T.n, className(), `<button class="btn small" data-action="go" data-view="tools">🧰 Outils</button>`); m.innerHTML = T.view(); T.bind && T.bind(); }
   else if (v === 'entry') { setTop(nameOf(UI.sid), lessonLabel(curLesson()), `<button class="btn small" data-action="go" data-view="saisie">▦ Élèves</button>`); m.innerHTML = viewEntry(); bindEntry(); }
-  else if (v === 'prof') { setTop(UI.profTab === 'menu' ? 'Espace enseignant' : ((UI.profTab === 'filrouge' ? frTabName() : PTABS[UI.profTab]?.n) || (UI.profTab === 'frDetail' ? frTabName() + ' · ' + nameOf(UI.sid) : '')), className() + ' · ' + lessonLabel(curLesson()), UI.profTab === 'menu' ? `<button class="btn small" data-action="lock" title="Verrouiller">🔒</button>` : menuBtn); m.innerHTML = viewProf(); afterProf(); }
+  else if (v === 'prof') { const t = UI.profTab, sec = sectOf(t); setTop(t === 'menu' || !sec ? 'Espace enseignant' : PSECT[sec].t + ' · ' + (t === 'frDetail' ? frTabName() + ' · ' + nameOf(UI.sid) : tabName(t)), className() + ' · ' + lessonLabel(curLesson()), t === 'menu' || !sec ? `<button class="btn small" data-action="lock" title="Verrouiller">🔒</button>` : menuBtn); m.innerHTML = viewProf(); afterProf(); }
   else if (v === 'send') { setTop('Envoyer mes saisies', 'QR code à scanner par l\'enseignant', homeBtn); m.innerHTML = viewSend(); afterSend(); }
   else if (v === 'receive') { setTop('Recevoir la ' + LECON, 'QR affiché par l\'enseignant', homeBtn); m.innerHTML = viewReceive(); afterReceive(); }
 }
@@ -912,24 +913,93 @@ function bindEntry(){
    Espace enseignant
    ===================================================================== */
 const PTABS = {
-  classe:{ n:'Classe & élèves', ico:'👥' }, groupes:{ n:'Groupes', ico:'🎨' }, lecons:{ n:SEANCE ? 'Séance' : 'Paramètres du cycle', ico:'📅' }, appel:{ n:'Appel', ico:'✅' },
-  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}), ...(CFG.roles.length ? { roles:{ n:'Rôles', ico:'🎭' } } : {}),
-  qr:{ n:'QR de la ' + LECON, ico:'📲' }, saisie:{ n:'Saisie directe', ico:'✍️' }, ...(Object.keys(TOOLS_ON).length ? { outils:{ n:'Outils', ico:'🧰' } } : {}),
-  recup:{ n:'Récupérer les saisies', ico:'📥' },
-  bilanL:{ n:'Bilan ' + (SEANCE ? 'de la séance' : 'par leçon'), ico:'🔎' }, resultats:{ n:'Résultats', ico:'📊' }, classement:{ n:'Classement', ico:'🏆' },
+  classe:{ n:'Classe & élèves', ico:'👥' }, groupes:{ n:'Groupes', ico:'🎨' }, lecons:{ n:SEANCE ? 'Réglages de la séance' : 'Paramètres du cycle', ico:'📅' },
+  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}),
+  hub:{ n:'Outils de la ' + LECON, ico:'🧰' }, lecon:{ n:'Réglages de la ' + LECON, ico:'✏️' }, appel:{ n:'Appel', ico:'✅' }, ...(CFG.roles.length ? { roles:{ n:'Rôles', ico:'🎭' } } : {}),
+  qr:{ n:'QR de la ' + LECON, ico:'📲' }, saisie:{ n:'Saisie (dépannage)', ico:'✍️' }, ...(Object.keys(TOOLS_ON).length ? { outils:{ n:'Outils de séance', ico:'⏱' } } : {}),
+  recup:{ n:'Récupérer les saisies', ico:'📥' }, fin:{ n:'Bilan de la ' + LECON, ico:'🏁' },
+  resultats:{ n:'Résultats', ico:'📊' }, bilanL:{ n:'Bilan ' + (SEANCE ? 'de la séance' : 'par leçon'), ico:'🔎' }, classement:{ n:'Classement', ico:'🏆' },
   ...(CFG.filsRouges.some(fr => fr.actif) ? { filrouge:{ n:'Fils rouges', ico:'🧶' } } : {}),
   ...(CFG.grade.on && CFG.grade.items.length ? { notes:{ n:'Notes', ico:'📝' } } : {}), export:{ n:'Export & sauvegarde', ico:'💾' } };
-const PSECT = [ ['Préparer', ['classe','groupes','lecons','appel','cibles','roles']], ['Pendant la ' + LECON, ['qr','saisie','outils']], ['Récupérer', ['recup']], ['Bilans', ['bilanL','resultats','classement','filrouge','notes','export']] ];
+/* v1.5 : navigation reprise de Musculation 1.9 — 3 entrées : Préparer · Mes leçons (une tuile par leçon → outils de la leçon) · Suivi et bilans */
+const PSECT = {
+  prep:   { ico:'🛠', t:SEANCE ? 'Préparer la séance' : 'Préparer le cycle', sub:'Élèves · groupes · ' + (SEANCE ? 'réglages' : 'leçons et réglages') + ' · cibles', tabs:['classe','groupes','lecons','cibles'] },
+  jour:   { ico:'🧰', t:SEANCE ? 'Ma séance' : 'Ma leçon', tabs:['hub','lecon','appel','roles','qr','saisie','outils','recup','fin'] },
+  bilans: { ico:'📊', t:'Suivi et bilans', get sub(){ return 'Résultats · bilans · classement' + (FRS.length ? ' · fils rouges' : '') + (PTABS.notes ? ' · notes' : '') + ' · export & sauvegarde'; }, tabs:['resultats','bilanL','classement','filrouge','notes','export'] } };
+const tabOK = k => !!PTABS[k] && (k !== 'filrouge' || FRS.length) && (k !== 'cibles' || on('cibles')) && (k !== 'roles' || on('roles'));
+const tabName = k => k === 'filrouge' ? frTabName() : PTABS[k].n;
+function sectOf(tab){ return Object.keys(PSECT).find(k => PSECT[k].tabs.includes(tab)) || (tab === 'frDetail' ? 'bilans' : null); }
+/* état d'une leçon : 📝 à préparer · ▶️ en cours (appel, QR ou saisies) · ✅ terminée (marquée dans le bilan de la leçon ; rien n'est figé) */
+function lessonStatus(n){ const L = lesson(n);
+  if (L.done) return { k:'done', t:'✅ Terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') };
+  return (L.started || S.students.some(s => res(n, s.id))) ? { k:'run', t:'▶️ En cours' } : { k:'todo', t:'📝 À préparer' }; }
+const lessonsDone = () => Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).filter(n => lesson(n).done).length;
+const gotCount = n => S.students.filter(s => res(n, s.id)).length, presCount = n => S.students.filter(s => !isOff(attOf(n, s.id))).length;
+function lessonTile(n){
+  const L = lesson(n), st = lessonStatus(n), cur = n === curLesson();
+  return `<button class="ltile ${st.k} ${cur ? 'cur' : ''}" data-action="openLesson" data-n="${n}"><span class="lt-num">${n}</span>
+    <span class="lt-main"><b>${L.title ? esc(L.title) : 'Leçon ' + n}${L.ev ? ' 📝' : ''}</b><small>${st.k === 'done' ? '✅ terminée' : st.k === 'run' ? '▶️ en cours · ' + gotCount(n) + ' fiche(s)' : '📝 à préparer'}${cur ? ' · 📍' : ''}</small></span>
+    ${st.k === 'done' ? '<span class="lt-ok">✓</span>' : ''}</button>`;
+}
+function bigSect(sec){ const P = PSECT[sec]; return `<button class="sect-btn" data-action="tab" data-tab="${P.tabs.find(tabOK)}"><span class="ico">${P.ico}</span><span><b>${P.t}</b><small>${P.sub}</small></span><span class="go">›</span></button>`; }
 function viewProf(){
-  const t = UI.profTab;
-  if (t === 'menu') return profMenu();
-  const fn = { groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport }[t];
-  return fn ? fn() : profMenu();
+  const t = UI.profTab, sec = sectOf(t);
+  if (t === 'menu' || !sec) { UI.profTab = 'menu'; return profMenu(); }
+  const fn = { hub:profHub, lecon:profLecon, fin:profFin, groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport }[t];
+  return sectHeader(sec) + (fn ? fn() : '');
 }
 function profMenu(){
-  return `${backupReminder()}${lessonBanner()}${PSECT.map(([t, L], i) => { const tabs = L.filter(k => PTABS[k] && (k !== 'filrouge' || FRS.length) && (k !== 'cibles' || on('cibles')) && (k !== 'roles' || on('roles'))); if (!tabs.length) return '';
-      return `<div class="p-sect"><h3><span class="p-step">${i + 1}</span>${t}</h3><div class="menu-grid">${tabs.map(k => `<button class="menu-btn ${['qr','recup'].includes(k) ? 'hl' : ''}" data-action="tab" data-tab="${k}"><span class="ico">${PTABS[k].ico}</span>${k === 'filrouge' ? esc(frTabName()) : PTABS[k].n}</button>`).join('')}</div></div>`; }).join('')}
+  const N = S.settings.nbLessons;
+  return `${backupReminder()}<div class="card strong compact center menu-head"><b>🏫 ${esc(className())}</b> · ${S.students.length} élève(s)${SEANCE ? '' : ` · ${lessonsDone()}/${N} leçon(s) terminée(s)`}${classChips()}</div>
+    ${bigSect('prep')}
+    ${SEANCE ? `<button class="sect-btn hl" data-action="openLesson" data-n="1"><span class="ico">🧰</span><span><b>Ma séance</b><small>Appel · QR · saisie · récupérer · bilan — ${lessonStatus(1).t}</small></span><span class="go">›</span></button>`
+      : `<div class="card compact"><h3 class="lt-h">📅 Mes leçons <span class="muted">· touchez la leçon sur laquelle vous allez</span></h3><div class="ltiles">${Array.from({ length:N }, (_, i) => lessonTile(i + 1)).join('')}</div></div>`}
+    ${bigSect('bilans')}
+    <div class="btn-row center-row"><button class="btn small" data-action="demoClass">🧪 Classe de démonstration</button></div>
     ${appQRCard()}`;
+}
+function subTabs(sec){ return `<div class="stabs">${PSECT[sec].tabs.filter(tabOK).map(k => `<button class="stab ${UI.profTab === k || (k === 'filrouge' && UI.profTab === 'frDetail') ? 'on' : ''}" data-action="tab" data-tab="${k}">${PTABS[k].ico} ${esc(tabName(k))}</button>`).join('')}</div>`; }
+function sectHeader(sec){
+  const P = PSECT[sec], back = `<button class="btn small" data-action="tab" data-tab="menu">← Menu enseignant</button>`;
+  if (sec === 'jour') { const n = curLesson(), st = lessonStatus(n);
+    return `<div class="btn-row nav-row">${back}${UI.profTab !== 'hub' ? `<button class="btn small" data-action="tab" data-tab="hub">🧰 Outils de la ${LECON}</button>` : ''}</div>
+      <div class="card strong compact"><div class="btn-row spread"><h2 class="lh-t">🧰 ${SEANCE ? 'Séance' : `Leçon ${n}/${S.settings.nbLessons}`}${lesson(n).title ? ' · ' + esc(lesson(n).title) : ''}${lesson(n).ev ? ' · 📝 évaluation' : ''}</h2><span class="st st-${st.k}">${st.t}</span></div>
+        ${SEANCE ? '' : `<div class="lpick">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="lp ${l === n ? 'on' : ''} ${lesson(l).done ? 'dn' : ''}" data-action="openLesson" data-n="${l}">${l}<small>${lesson(l).done ? '✅' : lesson(l).ev ? '📝' : ''}</small></button>`).join('')}</div>`}</div>
+      ${UI.profTab !== 'hub' ? subTabs(sec) : ''}`; }
+  return `<div class="btn-row nav-row">${back}</div><div class="card strong compact"><h2 class="lh-t">${P.ico} ${P.t}</h2></div>${subTabs(sec)}`;
+}
+/* 🧰 les outils de la leçon choisie, dans l'ordre du déroulement */
+function profHub(){
+  const n = curLesson(), L = lesson(n), pres = presCount(n), off = S.students.length - pres, got = gotCount(n);
+  const tool = (tab, ico, t, sub, cls = '') => tabOK(tab) ? `<button class="hub-btn ${cls}" data-action="tab" data-tab="${tab}"><span class="ico">${ico}</span><b>${t}</b><small>${sub}</small></button>` : '';
+  return `<div class="hub">
+    ${tool('lecon', '✏️', 'Réglages de la ' + LECON, `${L.title ? esc(L.title) + ' · ' : ''}${INPUTS.some(f => f.per === 'try') ? tries(n) + ' essai(s)' : ''}${L.ev ? ' · 📝 évaluation' : ''}`)}
+    ${tool('appel', '✅', 'Faire l\'appel', Object.keys(L.att).length || L.started ? `${pres} présent(s) · ${off} absent(s)/dispensé(s)` : 'à faire avant les QR codes')}
+    ${tool('roles', '🎭', 'Rôles du jour', CFG.rotate ? 'rotation automatique dans les groupes' : 'à attribuer')}
+    ${tool('qr', '📲', 'Envoyer la ' + LECON, 'QR à scanner sur les tablettes élèves', 'hl')}
+    ${tool('saisie', '✍️', 'Saisie (dépannage)', 'saisir pour un élève sur cette tablette')}
+    ${tool('outils', '⏱', 'Outils de séance', Object.keys(TOOLS_ON).map(k => TOOL_DEFS[k] ? TOOL_DEFS[k].n.toLowerCase() : '').filter(Boolean).slice(0, 4).join(' · '))}
+    ${tool('recup', '📥', 'Récupérer les saisies', `${got}/${pres} fiche(s) reçue(s) · scanner les tablettes`, 'hl')}
+    ${tool('fin', '🏁', 'Bilan de la ' + LECON, L.done ? '✅ terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') : 'qui progresse, qui décroche · terminer la ' + LECON, L.done ? 'okb' : '')}</div>`;
+}
+const flowNext = (tab, lab) => tabOK(tab) ? `<div class="flow-next"><button class="btn primary big-next" data-action="tab" data-tab="${tab}">${lab} →</button></div>` : '';
+function profLecon(){
+  const n = curLesson(), L = lesson(n);
+  return `<div class="card"><h3>${SEANCE ? 'La séance' : 'Leçon ' + n}</h3>
+      <div class="form-row"><span>Titre / thème</span><button class="btn small" data-action="lessonTitle">${esc(L.title || '—')} ✎</button></div>
+      ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Nombre d'essais par élève</span>${stepper('tries', L.tries)}</div>` : ''}
+      ${SEANCE ? '' : `<div class="form-row"><span>Leçon d'évaluation (comptée dans les notes)</span><button class="btn small ${L.ev ? 'green' : ''}" data-action="toggleEv">${L.ev ? '✓ Oui' : 'Non'}</button></div>`}</div>
+    <p class="muted center">Réglages valables pour toute la classe (paramètres de l'activité, fonctions affichées, fils rouges) : Menu → ${PSECT.prep.ico} ${PSECT.prep.t}.</p>` + flowNext('appel', '✅ Suivant : faire l\'appel');
+}
+function profFin(){
+  const n = curLesson(), L = lesson(n), nx = n < S.settings.nbLessons && !SEANCE ? n + 1 : 0;
+  UI.bilN = n;
+  return `<div class="card fin-card"><div id="wait-box">${waitList()}</div>
+      <div class="btn-row" style="margin-top:10px">${L.done ? `<span class="st st-done">✅ ${SEANCE ? 'Séance terminée' : 'Leçon terminée'}</span><button class="btn small ghost" data-action="endLesson">↺ Remettre en cours</button>`
+        : `<button class="btn green" data-action="endLesson">🏁 Marquer la ${LECON} terminée</button>`}
+      <button class="btn small" data-action="tab" data-tab="recup">📥 Scanner d'autres tablettes</button></div>
+      <p class="muted small">« Terminée » sert de repère dans Mes leçons (✅). Les saisies restent modifiables et les QR des retardataires sont toujours acceptés.</p></div>
+    ${profBilanL()}${nx ? `<div class="flow-next"><button class="btn primary big-next" data-action="openLesson" data-tab="hub" data-n="${nx}">▶ Préparer la leçon ${nx} →</button></div>` : ''}`;
 }
 function classChips(){
   return `<div class="filters"><b>Classe :</b>${Object.values(ROOT.classes).map(c => `<button class="chip ${c.id === S.id ? 'on' : ''}" data-action="useClass" data-c="${c.id}">${esc(className(c))}</button>`).join('')}
@@ -957,7 +1027,7 @@ function profLecons(){
     <div class="card"><h3>🔄 Nouvelle séance</h3><p class="muted">Pour rejouer la séance avec cette classe : les saisies, l'appel et les remarques sont effacés (pensez à l'export Excel avant). Les élèves, groupes et cibles sont gardés.</p>
       <div class="btn-row"><button class="btn" data-action="excel">📊 Export Excel d'abord</button><button class="btn red" data-action="newSeance">🔄 Nouvelle séance</button></div></div>` + paramsCard() + displayCard() + frChoiceCard() + newCycleCard();
   return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Nombre de leçons du cycle</h3>${stepper('nbLessons', S.settings.nbLessons)}</div></div>
-    <div class="card"><h3>Leçon en cours</h3><div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="chip ${l === n ? 'on' : ''} ${lesson(l).ev ? 'ev' : ''}" data-action="setLesson" data-n="${l}">${l}${lesson(l).ev ? ' 📝' : ''}</button>`).join('')}</div></div>
+    <div class="card"><h3>Régler une leçon <span class="muted">· le jour J, passez plutôt par Mes leçons</span></h3><div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="chip ${l === n ? 'on' : ''} ${lesson(l).ev ? 'ev' : ''}" data-action="setLesson" data-n="${l}">${l}${lesson(l).ev ? ' 📝' : ''}</button>`).join('')}</div></div>
     <div class="card"><h3>Leçon ${n}</h3>
       <div class="form-row"><span>Titre / thème</span><button class="btn small" data-action="lessonTitle">${esc(L.title || '—')} ✎</button></div>
       ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Nombre d'essais par élève</span>${stepper('tries', L.tries)}</div>` : ''}
@@ -970,7 +1040,7 @@ function profAppel(){
     <div class="att-sum"><span class="tag ok">✓ ${cnt(0)} présent(s)</span>${[1,2,3,4].map(k => cnt(k) ? `<span class="tag ${ATT[k].cls}">${ATT[k].ico} ${cnt(k)} ${ATT[k].n.toLowerCase()}</span>` : '').join('')}</div>
     <p class="muted small">« Inapte partiel » et « sans tenue » : l'élève reste dans les saisies (exercice adapté, rôle d'observateur…).</p></div>${groupChips(UI.appelG ?? null, 'appelGrp')}
     <div class="tiles">${list.filter(s => UI.appelG == null || (s.grp || 0) === UI.appelG).map(s => { const a = attOf(n, s.id);
-      return `<button class="tile att ${a ? ATT[a].cls : 'ok'}" data-action="pickAtt" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span><span class="meta">${a ? ATT[a].ico + ' ' + ATT[a].n : '✓ Présent'}</span></button>`; }).join('')}</div>`;
+      return `<button class="tile att ${a ? ATT[a].cls : 'ok'}" data-action="pickAtt" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span><span class="meta">${a ? ATT[a].ico + ' ' + ATT[a].n : '✓ Présent'}</span></button>`; }).join('')}</div>` + flowNext(tabOK('roles') ? 'roles' : 'qr', tabOK('roles') ? '🎭 Suivant : les rôles' : '📲 Suivant : envoyer la ' + LECON);
 }
 function profCibles(){
   const ls = Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1), from = UI.ciblesL || Math.max(1, curLesson() - 1);
@@ -992,12 +1062,12 @@ function profRoles(){
     ${Array.from({ length:nbGroups() }, (_, g) => { const mates = sortedStudents().filter(s => (s.grp || 0) === g); if (!mates.length) return '';
       return `<div class="card">${nbGroups() > 1 ? `<h3><span class="dot" style="background:${groupColor(g).c}"></span> Groupe ${groupColor(g).n}</h3>` : ''}<div class="tiles">
         ${mates.map(s => { const i = roleIdx(n, s.id), a = attOf(n, s.id); return `<button class="tile ${a ? 'off' : ''}" data-action="cycleRole" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span>
-          ${a ? `<span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : i != null ? `<span class="tag role r${i % 6}">${esc(CFG.roles[i].n)}</span>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}`;
+          ${a ? `<span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : i != null ? `<span class="tag role r${i % 6}">${esc(CFG.roles[i].n)}</span>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}` + flowNext('qr', '📲 Suivant : envoyer la ' + LECON);
 }
 function profQR(){
   return `<div class="card center"><b>Sur chaque tablette élève : Accueil → 📷 Recevoir la leçon.</b><br><span class="muted">Écran à 30–40 cm, luminosité au maximum. Les QR défilent seuls ; touchez un numéro manquant pour l'afficher.</span></div>
     <div id="qr-seance" class="center">Préparation…</div>
-    <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn" data-action="fileSeance">📤 Partager la leçon en fichier (AirDrop…)</button></div>${rattrapCard()}`;
+    <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn" data-action="fileSeance">📤 Partager la leçon en fichier (AirDrop…)</button></div>${rattrapCard()}` + flowNext('recup', '📥 Fin de ' + LECON + ' : récupérer les saisies');
 }
 function waitList(){
   const n = curLesson(), got = S.students.filter(s => res(n, s.id)), miss = S.students.filter(s => !res(n, s.id) && !attOf(n, s.id));
@@ -1006,7 +1076,7 @@ function waitList(){
 function profRecup(){
   return `<div class="card center"><b>Sur chaque tablette élève : 📤 Envoyer mes saisies, puis scannez ici.</b><br><span class="muted">La caméra reste allumée : enchaînez les tablettes.</span></div>
     <div class="card" id="wait-box">${waitList()}</div><div id="scan-area"></div>
-    <div class="btn-row" style="justify-content:center;margin-top:12px"><label class="btn">📂 Importer un fichier (.json)<input type="file" id="file-sync" accept=".json,application/json" hidden></label></div>`;
+    <div class="btn-row" style="justify-content:center;margin-top:12px"><label class="btn">📂 Importer un fichier (.json)<input type="file" id="file-sync" accept=".json,application/json" hidden></label></div>` + flowNext('fin', '🏁 Suivant : bilan de la ' + LECON);
 }
 function profResultats(){
   const n = UI.resL || curLesson(), ls = Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1), shown = FIELDS;
@@ -1235,7 +1305,7 @@ function profBilanL(){
     return `<div class="card bl-col ${cls}"><h3>${t} <span class="muted">· ${l.length}</span></h3><div class="muted bl-hint">${hint}</div>
       ${l.map(x => `<div class="bl-it" data-action="stuDetail" data-sid="${x.s.id}">${band(x.s.id)}<b>${esc(nameOf(x.s.id))}</b><span>${x.o[k].map(esc).join(' · ')}</span></div>`).join('') || '<div class="muted">Personne</div>'}</div>`; };
   return `<div class="card strong"><h3>🔎 Bilan de ${SEANCE ? 'la séance' : 'la leçon ' + n}</h3>
-      ${SEANCE ? '' : `<div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(k => `<button class="chip ${k === n ? 'on' : ''}" data-action="bilN" data-n="${k}">${k}</button>`).join('')}</div>`}
+      ${SEANCE || UI.profTab === 'fin' ? '' : `<div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(k => `<button class="chip ${k === n ? 'on' : ''}" data-action="bilN" data-n="${k}">${k}</button>`).join('')}</div>`}
       <div class="muted">${esc(lesson(n).title || '')}${off.length ? ` · ${off.length} absent(s)/dispensé(s) : ${off.map(x => esc(nameOf(x.s.id))).join(', ')}` : ''}</div>
       ${CRIT_F.some(f => critStats(n, f)?.nb) ? `<button class="btn orange" data-action="proj" data-n="${n}" style="margin-top:8px">📺 Montrer le bilan à la classe</button>` : ''}</div>
     ${bilanCard(n)}${classCrit(n)}
@@ -1863,7 +1933,10 @@ const ACT = {
   swProf: () => { if (isProf() && UI.profUnlocked) return go('prof', { profTab:'menu' }); ACT.unlock(); },
   lock: () => { UI.profUnlocked = false; go('home'); },
   toEleve: async () => { if (await confirmBox('Passer en tablette élève ?', 'Les données de cette tablette sont conservées. Le code enseignant permet de revenir.', 'Passer en élève')) { ROOT.role = 'eleve'; UI.profUnlocked = false; save(); go('home'); } },
-  tab: d => { if (d.tab === 'saisie') return go('saisie'); if (d.tab === 'outils') return go('tools'); go('prof', { profTab:d.tab }); },
+  tab: d => { if (['appel','qr'].includes(d.tab)) { const L = lesson(curLesson()); if (!L.started) { L.started = now(); save(); } }
+    if (d.tab === 'saisie') return go('saisie', { filter:null }); if (d.tab === 'outils') return go('tools'); go('prof', { profTab:d.tab }); },
+  openLesson: d => { S.settings.current = +d.n; save(); const keep = UI.view === 'prof' && sectOf(UI.profTab) === 'jour'; go("prof", { profTab: d.tab || (keep ? UI.profTab : "hub") }); },
+  endLesson: () => { const L = lesson(curLesson()); L.done = L.done ? 0 : now(); save(); rerender(); if (L.done) toast('✅ ' + lessonLabel(curLesson()) + ' terminée'); },
   grp: d => { ROOT.grp = d.g === '' ? null : +d.g; save(); rerender(); },
   appelGrp: d => { UI.appelG = d.g === '' ? null : +d.g; rerender(); },
   entry: d => go('entry', { sid:d.sid }),

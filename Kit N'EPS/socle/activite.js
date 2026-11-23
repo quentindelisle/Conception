@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   author: 'Quentin Delisle et Gwilherm Rocher',   // signature en bas à droite
   color: '#0062C4',                  // couleur principale (barre du haut, boutons)
   accent: '#F59A1B',                 // liseré sous la barre, repères
-  version: '1.1.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.2.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si on la connaît déjà ; sinon l'enseignant la saisit une fois
                                      // (Espace enseignant → QR d'accès) et un QR est créé pour les tablettes élèves
 
