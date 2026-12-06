@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   author: 'Quentin Delisle et Gwilherm Rocher',   // signature en bas à droite
   color: '#204DB9',                  // bleu du site EPS académique (barre du haut, boutons)
   accent: '#2C9468',                 // vert du site EPS académique (repères)
-  version: '1.3.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  version: '1.4.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si on la connaît déjà ; sinon l'enseignant la saisit une fois
                                      // (Espace enseignant → QR d'accès) et un QR est créé pour les tablettes élèves
 
@@ -38,7 +38,10 @@ window.APP_CONFIG = {
     { id:'vit', label:'Vitesse atteinte au sprint', type:'calc', per:'try', formula:'SI({spr} > 0 ; {vplot1} + {spr} - 1 ; 0)', unit:'km/h', agg:'best', dec:0 },
     { id:'rea', label:'Pilier : réactivité au départ', type:'criteres', per:'lesson',
       criteres:['Pieds décalés derrière la ligne', 'Départ au signal sans hésiter', 'Buste penché sur les premiers appuis'],
-      conseils:['Pied fort devant, l\'autre un pied derrière.', 'Écoute le « Prêt… », pars sur le « Go ».', 'Pousse fort, regarde le sol sur les 3 premiers appuis.'] },   // conseil affiché quand le critère est ✗
+      conseils:['Pied fort devant, l\'autre un pied derrière.', 'Écoute le « Prêt… », pars sur le « Go ».', 'Pousse fort, regarde le sol sur les 3 premiers appuis.'],
+      /* pilier : forme proposée au départ ('criteres' ✓✗ · 'echelle' 1 à 10 · 'niveaux' descriptif moteur) ; l'enseignant la change dans 🏛 Piliers */
+      forme:'criteres', ou:'À côté de la ligne de départ, de profil',
+      niveaux:['Part en retard, debout', 'Part au signal mais se redresse tout de suite', 'Départ rapide, buste penché sur 1 ou 2 appuis', 'Départ explosif, buste penché sur 3 appuis et plus'] },   // conseil affiché quand le critère est ✗
     { id:'met', label:'Je m\'organise (méthode)', type:'choice', per:'lesson', double:true,   // double : l'enseignant évalue aussi, écart visible
       opts:[ { l:'Insuffisant', v:1, c:'#D0161B' }, { l:'Fragile', v:2, c:'#F07000' }, { l:'Satisfaisant', v:3, c:'#86DC96' }, { l:'Très bon', v:4, c:'#0B4F1C' } ] },
   ],

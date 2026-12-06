@@ -1,6 +1,6 @@
 /* Service worker – appli N'EPS (socle N'EPS) – réseau d'abord, cache si hors-ligne.
    À CHAQUE MISE EN LIGNE : changer CACHE (identifiant de l'appli + version), sinon les tablettes gardent l'ancienne version. */
-const CACHE = 'biathlon5s-exemple-v1.3.0';
+const CACHE = 'biathlon5s-exemple-v1.4.0';
 const ASSETS = ['./', './index.html', './activite.js', './socle.js', './outils.js', './styles.css', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
   './lib/qrcode.js', './lib/jsQR.js', './lib/zxing-reader.js', './lib/zxing_reader.wasm', './lib/xlsx.full.min.js'];

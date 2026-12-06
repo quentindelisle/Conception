@@ -22,7 +22,10 @@ function normConfig(c){
     target: !!f.target, unit: f.unit || (f.type === 'chrono' ? 's' : ''), min: +(f.min ?? 0), max: +(f.max ?? 10), step: +(f.step || 1),
     opts: (f.opts || []).map((o, k) => ({ l: o.l || ('Choix ' + (k + 1)), v: o.v != null && o.v !== '' ? +o.v : k + 1, c: o.c || '#0062C4' })),
     labels: f.labels || [], criteres: (f.criteres || []).filter(Boolean), formula: f.formula || '', dec: f.dec != null ? +f.dec : 1, help: f.help || '', show: f.show !== false,
-    double: !!f.double && ['choice','scale','dial','counter','number'].includes(f.type), ressource: f.ressource && f.ressource.u ? { l: f.ressource.l || 'Ressource', u: f.ressource.u } : null, conseils: f.conseils || [] }));
+    double: !!f.double && ['choice','scale','dial','counter','number'].includes(f.type), ressource: f.ressource && f.ressource.u ? { l: f.ressource.l || 'Ressource', u: f.ressource.u } : null, conseils: f.conseils || [],
+    /* v1.7 · pilier (type criteres) : forme de saisie choisie par l'enseignant + textes reformulables */
+    forme: ['criteres','echelle','niveaux'].includes(f.forme) ? f.forme : 'criteres', ou: f.ou || '',
+    niveaux: (f.niveaux && f.niveaux.length ? f.niveaux : ['Insuffisant', 'Fragile', 'Satisfaisant', 'Très bon']).slice(0, 6) }));
   /* paramètres libres réglés par l'enseignant (longueur de piste, charge…) : utilisables dans les calculs avec {id} */
   c.parametres = (c.parametres || []).filter(p => p && p.id).map((p, i) => ({ id: p.id, label: p.label || p.id, unit: p.unit || '', def: +(p.def ?? 0), min: p.min != null ? +p.min : null, max: p.max != null ? +p.max : null, step: +(p.step || 1), code: 'P' + (i + 1) }));
   // les calculs désignent les saisies par {identifiant} : remplacés ici par des codes internes
@@ -258,7 +261,7 @@ function setVal(n, sid, f, k, v){
 }
 /* Critères observés : tableau [1 validé | 0 non validé | null non observé] → % de critères validés */
 const critPct = a => { if (!Array.isArray(a)) return a ?? null; const o = a.filter(x => x != null); return o.length ? o.filter(x => x).length / o.length * 100 : null; };
-const critFull = a => Array.isArray(a) && a.length > 0 && a.every(x => x != null);
+const critFull = a => typeof a === 'number' || (Array.isArray(a) && a.length > 0 && a.every(x => x != null));
 function rawVal(n, sid, f, k){ const v = res(n, sid)?.v?.[f.id]; if (f.per === 'try') return v ? (v[k] ?? null) : null; return v ?? null; }
 
 /* Agrégation des tentatives d'une leçon */
@@ -461,6 +464,7 @@ function ctlHTML(f, v, k, t){
       return `<div class="scale-row">${lbl ? `<span class="c-lbl">${lbl}</span>` : ''}<div class="choices">${f.opts.map(o => { const on = v === o.v;
         return `<button class="ch ${on ? 'on' : ''}" data-act="set" data-v="${o.v}" ${a} style="${on ? `background:${o.c};border-color:${o.c};color:${darkTxt(o.c) ? '#0A1633' : '#fff'}` : `border-color:${o.c}`}">${esc(o.l)}</button>`; }).join('')}</div></div>`;
     case 'criteres':
+      if (f.forme !== 'criteres') return pilCtl(f, v, lbl, a, 'data-act="pil"', t);
       return `<div class="crit-list">${lbl ? `<span class="c-lbl">${lbl}</span>` : ''}${f.criteres.map((c, i) => { const x = (v || [])[i];
         return `<div class="crit-row"><span class="crit-c">${esc(c)}</span><button class="cr-b ok ${x === 1 ? 'on' : ''}" data-act="crit" data-i="${i}" data-x="1" ${a}>✓</button><button class="cr-b ko ${x === 0 ? 'on' : ''}" data-act="crit" data-i="${i}" data-x="0" ${a}>✗</button></div>
           ${x === 0 && f.conseils[i] ? `<div class="conseil">💡 ${esc(f.conseils[i])}</div>` : ''}`; }).join('')}
@@ -781,7 +785,7 @@ const homeBtn = icoBtn('⌂', 'Accueil', 'data-action="go" data-view="home"');
 const menuBtn = icoBtn('☰', 'Menu enseignant', 'data-action="tab" data-tab="menu"');
 const hubBtn = () => icoBtn('🧰', SEANCE ? 'Ma séance' : 'Leçon ' + curLesson(), 'data-action="tab" data-tab="hub"');
 function render(){
-  stopScan();
+  stopScan(); if (S && typeof applyPil === 'function') applyPil();
   let v = UI.view; const m = $('#main');
   if (typeof MIR !== 'undefined' && MIR.stream && !(v === 'tool' && UI.tool === 'miroir')) mirrorStop();   // caméra du miroir coupée en quittant l'outil
   if (!ROOT.role) { setTop(CFG.name, 'Choix du rôle de la tablette'); m.innerHTML = viewRole(); return; }
@@ -867,7 +871,7 @@ function viewEntry(){
     h += `<div class="card field-card"><div class="fc-head"><h3>${esc(f.label)}${f.unit && f.type !== 'chrono' ? ` <small>(${esc(f.unit)})</small>` : ''}</h3>
       <div class="fc-info">${t != null ? `<span class="pill tgt">🎯 Cible : ${fmtF(f, t)}</span>` : ''}${pv != null ? `<span class="pill">Leçon ${prev} : ${fmtF(f, pv)}</span>` : ''}
       ${f.per === 'try' && k > 1 && Lv != null ? `<span class="pill strong" ${f.target ? gapCell(f, Lv, t) : ''}>${AGG_N[f.agg] || ''} : ${fmtF(f, Lv)}</span>` : ''}</div></div>
-      ${f.ressource ? `<div class="res-row">${resLink(f.ressource)}</div>` : ''}${miniChart(f, sid)}`;
+      ${f.type === 'criteres' && f.ou ? `<div class="pil-ou">📍 ${esc(f.ou)}</div>` : ''}${f.ressource ? `<div class="res-row">${resLink(f.ressource)}</div>` : ''}${miniChart(f, sid)}`;
     if (f.type === 'calc') {
       h += `<div class="calc-row">${f.per === 'try' ? C.t.map((o, j) => `<div class="calc-cell" ${f.target ? gapCell(f, o[f.id], t) : ''}><small>T${j+1}</small><b>${fmtF(f, o[f.id])}</b></div>`).join('') :
         `<div class="calc-cell big" ${f.target ? gapCell(f, Lv, t) : ''}><b>${fmtF(f, Lv)}</b></div>`}</div>`;
@@ -896,6 +900,7 @@ function bindEntry(){
     const d = el.dataset, f = fieldById(d.f), k = d.k === '' ? null : +d.k, cur = () => rawVal(n, sid, f, k);
     if (d.act === 'num') { el.onchange = () => { const v = parseFloat(String(el.value).replace(',', '.')); put(d, isFinite(v) ? v : null); rerender(); }; return; }
     el.onclick = async () => {
+      if (d.act === 'pil') { const v = +d.v; put(d, cur() === v ? null : v); rerender(); return; }
       if (d.act === 'crit') { const arr = [...(cur() || [])]; while (arr.length < f.criteres.length) arr.push(null); const x = +d.x, i = +d.i; arr[i] = arr[i] === x ? null : x; put(d, arr); rerender(); return; }
       if (d.act === 'set') { const v = +d.v; put(d, cur() === v ? null : v); rerender(); }
       else if (d.act === 'inc' || d.act === 'dec') { const c = cur(); let v = c == null ? (d.act === 'inc' ? f.min : f.min) : c + (d.act === 'inc' ? f.step : -f.step);
@@ -916,7 +921,7 @@ function bindEntry(){
    ===================================================================== */
 const PTABS = {
   classe:{ n:'Classe & élèves', ico:'👥' }, groupes:{ n:'Groupes', ico:'🎨' }, lecons:{ n:SEANCE ? 'Réglages de la séance' : 'Paramètres du cycle', ico:'⚙️' },
-  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}), ...(CFG.fiches.length ? { fiches:{ n:'Fiches', ico:'📖' } } : {}), demo:{ n:'Classe de démonstration', ico:'🧪' },
+  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}), ...(FIELDS.some(f => f.type === 'criteres') ? { piliers:{ n:'Piliers', ico:'🏛' } } : {}), ...(CFG.fiches.length ? { fiches:{ n:'Fiches', ico:'📖' } } : {}), demo:{ n:'Classe de démonstration', ico:'🧪' },
   hub:{ n:SEANCE ? 'Ma séance' : 'Ma leçon', ico:'🧰' }, lecon:{ n:'Structure de la ' + LECON, ico:'🏗️' }, appel:{ n:'Appel', ico:'✅' }, ...(CFG.roles.length ? { roles:{ n:'Rôles', ico:'🎭' } } : {}),
   qr:{ n:'Envoyer la ' + LECON, ico:'📲' }, saisie:{ n:'Saisie manuelle', ico:'✍️' }, ...(Object.keys(TOOLS_ON).length ? { outils:{ n:'Outils', ico:'⏱' } } : {}),
   recup:{ n:'Récupérer', ico:'📥' }, fin:{ n:'Bilan de la ' + LECON, ico:'🏁' },
@@ -926,7 +931,7 @@ const PTABS = {
 /* v1.6 (Musculation 1.11 · Demi-fond 3.0) : bloc d'administration du cycle · bloc de gestion de la leçon · suivi.
    Structure légère : boutons sans texte explicatif, onglets en icônes, bandeau aux couleurs du site EPS académique. */
 const PSECT = {
-  prep:   { ico:'🛠', t:SEANCE ? 'Préparer la séance' : 'Préparer le cycle', tabs:['classe','groupes','lecons','cibles','fiches','demo'] },
+  prep:   { ico:'🛠', t:SEANCE ? 'Préparer la séance' : 'Préparer le cycle', tabs:['classe','groupes','lecons','piliers','cibles','fiches','demo'] },
   jour:   { ico:'🧰', t:SEANCE ? 'Ma séance' : 'Ma leçon', tabs:['hub','lecon','appel','roles','qr','saisie','recup','fin'] },
   bilans: { ico:'📊', t:'Suivi et bilans', tabs:['resultats','bilanL','classement','filrouge','notes','export'] } };
 const tabOK = k => !!PTABS[k] && (k !== 'filrouge' || FRS.length) && (k !== 'cibles' || on('cibles')) && (k !== 'roles' || on('roles'));
@@ -949,7 +954,7 @@ const bigSect = sec => bigBtn(PSECT[sec].ico, PSECT[sec].t, `data-action="tab" d
 function viewProf(){
   const t = UI.profTab, sec = sectOf(t);
   if (t === 'menu' || !sec) { UI.profTab = 'menu'; return profMenu(); }
-  const fn = { hub:profHub, lecon:profLecon, fin:profFin, groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport, fiches:profFiches, demo:profDemo }[t];
+  const fn = { hub:profHub, lecon:profLecon, fin:profFin, groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport, fiches:profFiches, demo:profDemo, piliers:profPiliers }[t];
   return sectHeader(sec) + (fn ? fn() : '');
 }
 function profMenu(){
@@ -1193,7 +1198,7 @@ const LEVEL_F = FIELDS.filter(f => f.type !== 'chrono' || true);
 /* % de réussite de chaque critère pour un élève dans une leçon (essais confondus) */
 function critPerCrit(n, sid, f){
   const r = res(n, sid); if (!r) return null; const v = r.v[f.id]; if (!v) return null;
-  const arrs = f.per === 'try' ? v.filter(Array.isArray) : [v];
+  const arrs = f.per === 'try' ? v.filter(Array.isArray) : Array.isArray(v) ? [v] : [];
   const out = f.criteres.map((_, i) => { const o = arrs.map(a => a[i]).filter(x => x != null); return o.length ? o.filter(x => x).length / o.length * 100 : null; });
   return out.some(x => x != null) ? out : null;
 }
@@ -1598,6 +1603,7 @@ function vidOverlay(){
   const n = curLesson(), sid = VD.sid, F = CRIT_F.filter(shownF);
   if (!F.length || VD.hideOv) return '';
   return F.map(f => { const k = vidTry(n, sid, f), v = rawVal(n, sid, f, k) || [];
+    if (f.forme !== 'criteres') return `<div class="vd-f"><b>${esc(f.label)}${k != null ? ` · essai ${k + 1}` : ''}</b>${pilCtl(f, v === undefined || Array.isArray(v) ? null : v, '', `data-vc="${f.id}" data-k="${k ?? ''}"`, 'data-vl="1"')}</div>`;
     return `<div class="vd-f"><b>${esc(f.label)}${k != null ? ` · essai ${k + 1}` : ''}</b>${f.criteres.map((c, i) => `<div class="vd-c"><span>${esc(c)}</span>
       <button class="cr-b ok ${v[i] === 1 ? 'on' : ''}" data-vc="${f.id}" data-k="${k ?? ''}" data-i="${i}" data-x="1">✓</button><button class="cr-b ko ${v[i] === 0 ? 'on' : ''}" data-vc="${f.id}" data-k="${k ?? ''}" data-i="${i}" data-x="0">✗</button></div>`).join('')}</div>`; }).join('');
 }
@@ -1623,7 +1629,9 @@ function vidPaint(){
 }
 function bindOverlay(){
   vidRoot().querySelectorAll('[data-vc]').forEach(b => b.onclick = () => {
-    const f = fieldById(b.dataset.vc), k = b.dataset.k === '' ? null : +b.dataset.k, n = curLesson(), arr = [...(rawVal(n, VD.sid, f, k) || [])];
+    const f = fieldById(b.dataset.vc), k = b.dataset.k === '' ? null : +b.dataset.k, n = curLesson();
+    if (b.dataset.vl) { const x = +b.dataset.v; setVal(n, VD.sid, f, k, rawVal(n, VD.sid, f, k) === x ? null : x); const ov = document.getElementById('vd-ov'); if (ov) { ov.innerHTML = vidOverlay(); bindOverlay(); } return; }
+    const arr = [...(Array.isArray(rawVal(n, VD.sid, f, k)) ? rawVal(n, VD.sid, f, k) : [])];
     while (arr.length < f.criteres.length) arr.push(null); const i = +b.dataset.i, x = +b.dataset.x; arr[i] = arr[i] === x ? null : x;
     setVal(n, VD.sid, f, k, arr); const ov = document.getElementById('vd-ov'); if (ov) { ov.innerHTML = vidOverlay(); bindOverlay(); } });
 }
@@ -2048,7 +2056,10 @@ function fichesOf(n){ if (!CFG.fiches.length) return []; const L = S.lessons[n];
 const fiList = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${esc(x)}</li>`).join('')}</${tag}>` : '';
 function ficheHTML(f){
   const sec = (ico, t, body) => body ? `<section class="fi-sec"><h2>${ico} ${t}</h2>${body}</section>` : '';
-  const obs = (f.champs || []).map(fieldById).filter(x => x && x.type === 'criteres').map(x => `<table class="fi-tbl"><thead><tr><th>${esc(x.label)}</th>${x.conseils ? '<th>Conseil</th>' : ''}</tr></thead><tbody>
+  const obs = (f.champs || []).map(fieldById).filter(x => x && x.type === 'criteres').map(x => x.forme === 'niveaux'
+      ? `<table class="fi-tbl"><thead><tr><th colspan="2">${esc(x.label)}${x.ou ? ' · 📍 ' + esc(x.ou) : ''}</th></tr></thead><tbody>${x.niveaux.map((l, i) => `<tr><td>☐ ${i + 1}</td><td>${esc(l)}</td></tr>`).join('')}</tbody></table>`
+      : x.forme === 'echelle' ? `<table class="fi-tbl"><thead><tr><th>${esc(x.label)}${x.ou ? ' · 📍 ' + esc(x.ou) : ''}</th></tr></thead><tbody><tr><td>${Array.from({ length:10 }, (_, i) => '☐ ' + (i + 1)).join('&nbsp;&nbsp; ')}</td></tr></tbody></table>`
+      : `<table class="fi-tbl"><thead><tr><th>${esc(x.label)}</th>${x.conseils ? '<th>Conseil</th>' : ''}</tr></thead><tbody>
       ${x.criteres.map((c, i) => `<tr><td>☐ ${esc(c)}</td>${x.conseils ? `<td>${esc(x.conseils[i] || '')}</td>` : ''}</tr>`).join('')}</tbody></table>`).join('');
   const roles = (f.roles && f.roles.length ? f.roles : []).map(r => typeof r === 'string' ? { n:r } : r);
   const sch = f.schema ? (String(f.schema).trim().startsWith('<svg') ? f.schema : `<img src="${esc(f.schema)}" alt="">`) : '';
@@ -2114,6 +2125,48 @@ function iconify(root){
 }
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) iconify(n.parentNode || n); })))
   .observe(document.documentElement, { childList:true, subtree:true });
+
+/* =====================================================================
+   v1.7 · PILIERS RÉGLABLES PAR L'ENSEIGNANT (Préparer le cycle → 🏛 Piliers)
+   Pour chaque pilier (saisie de type criteres) : forme de saisie ✓✗ critères · échelle 1 à 10 · niveaux (descriptif moteur),
+   textes reformulables (nom, où se placer, critères, niveaux), ↺ textes d'origine. Stocké dans S.params.pil, envoyé aux
+   tablettes avec le QR de la leçon. Échelle et niveaux sont enregistrés en % (0–100) : bilans, fils rouges, notes inchangés.
+   ===================================================================== */
+const PIL_DEF = Object.fromEntries(CRIT_F.map(f => [f.id, JSON.parse(JSON.stringify({ label:f.label, forme:f.forme, ou:f.ou, criteres:f.criteres, niveaux:f.niveaux }))]));
+function applyPil(){
+  const T = (S && S.params && S.params.pil) || {};
+  CRIT_F.forEach(f => { const d = PIL_DEF[f.id], o = T[f.id] || {};
+    f.label = o.label || d.label; f.forme = o.forme || d.forme; f.ou = o.ou ?? d.ou;
+    f.criteres = d.criteres.map((c, j) => (o.criteres && o.criteres[j]) || c); f.niveaux = d.niveaux.map((c, j) => (o.niveaux && o.niveaux[j]) || c); });
+}
+const pilPct = (f, x) => f.forme === 'echelle' ? Math.round((x - 1) / 9 * 100) : Math.round((x - 1) / Math.max(1, f.niveaux.length - 1) * 100);
+const pilColor = q => SCALE10[Math.max(0, Math.min(9, Math.round(q / 100 * 9)))];
+/* saisie d'un pilier en échelle ou en niveaux (valeur = %) */
+function pilCtl(f, v, lbl, a, act, t){
+  if (f.forme === 'echelle') return `<div class="scale-row">${lbl ? `<span class="c-lbl">${lbl}</span>` : ''}<div class="scale pil-sc">${Array.from({ length:10 }, (_, i) => { const p = pilPct(f, i + 1), c = pilColor(p), on_ = v === p;
+      return `<button class="sc ${on_ ? 'on' : ''}" ${act} data-v="${p}" ${a} style="${on_ ? `background:${c};color:${darkTxt(c) ? '#0A1633' : '#fff'}` : `border-color:${c}`}"><b>${i + 1}</b></button>`; }).join('')}</div></div>`;
+  return `<div class="scale-row">${lbl ? `<span class="c-lbl">${lbl}</span>` : ''}<div class="choices pil-nv">${f.niveaux.map((l, i) => { const p = pilPct(f, i + 1), c = pilColor(p), on_ = v === p;
+      return `<button class="ch ${on_ ? 'on' : ''}" ${act} data-v="${p}" ${a} style="${on_ ? `background:${c};border-color:${c};color:${darkTxt(c) ? '#0A1633' : '#fff'}` : `border-color:${c}`}"><b class="nv-n">${i + 1}</b> ${esc(l)}</button>`; }).join('')}</div></div>`;
+}
+const PIL_FORMES = [['criteres', '✓ ✗', 'Critères oui / non'], ['echelle', '1 → 10', 'Échelle de 1 à 10'], ['niveaux', '1 2 3 4', 'Niveaux (descriptif moteur)']];
+function profPiliers(){
+  const T = (S.params && S.params.pil) || {};
+  return CRIT_F.map(f => { const d = PIL_DEF[f.id], mod = !!T[f.id] && Object.keys(T[f.id]).some(k => k !== 'forme'), ed = (k, i, cur) => `<button class="btn small ghost" data-action="pilTx" data-f="${f.id}" data-k="${k}" data-i="${i ?? ''}" aria-label="Modifier" title="Modifier">✎</button>`;
+    return `<div class="card pil-cfg"><div class="btn-row spread"><h3 style="margin:0">🏛 ${esc(f.label)} ${ed('label')}</h3>${mod ? icoBtn('↺', 'Textes d\'origine', `data-action="pilReset" data-f="${f.id}"`) : ''}</div>
+      <div class="choices pil-fm">${PIL_FORMES.map(([k, ico, nm]) => `<button class="ch ${f.forme === k ? 'on' : ''}" data-action="pilForme" data-f="${f.id}" data-m="${k}" aria-label="${nm}" title="${nm}">${ico}</button>`).join('')}</div>
+      <div class="form-row"><span>📍 ${f.ou ? esc(f.ou) : '—'}</span>${ed('ou')}</div>
+      ${f.forme === 'criteres' ? f.criteres.map((c, i) => `<div class="form-row"><span>✓ ${esc(c)}</span>${ed('criteres', i)}</div>`).join('')
+        : f.forme === 'niveaux' ? f.niveaux.map((c, i) => `<div class="form-row"><span><b class="nv-n">${i + 1}</b> ${esc(c)}</span>${ed('niveaux', i)}</div>`).join('')
+        : `<div class="pil-sc-prev">${Array.from({ length:10 }, (_, i) => `<span style="background:${pilColor(pilPct(f, i + 1))}">${i + 1}</span>`).join('')}</div>`}</div>`; }).join('');
+}
+function pilSet(fid, fn){ S.params = S.params || {}; S.params.pil = S.params.pil || {}; const o = S.params.pil[fid] = S.params.pil[fid] || {}; fn(o); save(); applyPil(); rerender(); }
+Object.assign(ACT, {
+  pilForme: d => pilSet(d.f, o => { o.forme = d.m; }),
+  pilReset: d => pilSet(d.f, o => { const fm = o.forme; Object.keys(o).forEach(k => delete o[k]); if (fm) o.forme = fm; }),
+  pilTx: async d => { const f = fieldById(d.f), i = d.i === '' ? null : +d.i, cur = i == null ? f[d.k] : f[d.k][i];
+    const t = await textBox('✎', cur || ''); if (t == null) return;
+    pilSet(d.f, o => { if (i == null) o[d.k] = t.trim(); else { const base = PIL_DEF[d.f][d.k]; o[d.k] = o[d.k] || base.map(() => ''); o[d.k][i] = t.trim(); } }); },
+});
 
 window.addEventListener('DOMContentLoaded', function init(){   // après le chargement de outils.js
   const r = document.documentElement.style; r.setProperty('--navy', CFG.color); r.setProperty('--orange', CFG.accent);
