@@ -32,6 +32,9 @@ function normConfig(c){
   c.tools = c.tools || {}; Object.keys(c.tools).forEach(k => { if (c.tools[k] && c.tools[k].on === false) delete c.tools[k]; });
   c.roles = (c.roles || []).filter(r => r && r.n); c.rotate = c.rotate !== false;
   c.sexe = c.sexe !== false;
+  /* v1.6 : fiches d'exercices imprimables en PDF (aucun en-tête ni pied de page) */
+  c.fiches = (c.fiches || []).filter(f => f && f.id && f.titre).map(f => ({ icone:'📖', materiel:[], deroulement:[], consignes:[], securite:[], reussite:[], roles:[], champs:[], ...f,
+    variantes:{ moins:[], plus:[], ...(f.variantes || {}) } }));
   c.video = c.video ? { delai: +c.video.delai || 5, ralenti: +c.video.ralenti || 0.5 } : null;   // vidéo différée d'un passage
   c.ressources = (c.ressources || []).filter(r => r && r.u).map(r => ({ l: r.l || r.u, u: r.u }));   // liens montrés aux élèves
   c.evalObs = c.evalObs ? { label: c.evalObs.label || 'Mon observateur m\'a aidé', opts: (c.evalObs.opts || [{ l:'Pas aidé', v:1, c:'#D0161B' }, { l:'Un peu', v:2, c:'#F07000' }, { l:'Bien', v:3, c:'#86DC96' }, { l:'Très bien', v:4, c:'#0B4F1C' }]) } : null;
@@ -767,14 +770,16 @@ function setTop(main, sub, right=''){ $('#tb-main').textContent = main; $('#tb-s
 /* Bascule Élève / Prof (en haut à droite) : passage direct vers l'interface élève, code enseignant pour revenir */
 function roleSwitch(){
   if (!ROOT || !ROOT.role) return '';
-  const p = isProf();
-  return `<div class="role-sw" role="group" aria-label="Interface"><button class="${p ? '' : 'on'}" data-action="swEleve" title="Interface élève"><span>🧒</span><b>Élève</b></button><button class="${p ? 'on' : ''}" data-action="swProf" title="Interface prof"><span>🧑‍🏫</span><b>Prof</b></button></div>`;
+  const p = isProf() && UI.profUnlocked;
+  return `<button class="role-tg ${p ? 'is-prof' : 'is-el'}" data-action="swRole" aria-label="${p ? 'Passer en mode élève' : 'Passer en mode prof'}" title="${p ? 'Mode élève' : 'Mode prof'}"><span class="rt-a">${p ? '🧑‍🏫' : '🧒'}</span><span class="rt-arrow">➜</span><span class="rt-b">${p ? '🧒' : '🧑‍🏫'}</span></button>`;
 }
 function go(view, opts={}){ Object.assign(UI, opts); UI.view = view; render(); window.scrollTo(0,0); }
 function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); }
-const homeBtn = `<button class="btn small" data-action="go" data-view="home">⌂ Accueil</button>`;
-const menuBtn = `<button class="btn small" data-action="tab" data-tab="menu">☰ Menu</button>`;
-const hubBtn = () => `<button class="btn small" data-action="tab" data-tab="hub">🧰 ${SEANCE ? 'Ma séance' : 'Leçon ' + curLesson()}</button>`;
+/* v1.6 : boutons de la barre du haut sans texte (icône + nom pour l'accessibilité) */
+const icoBtn = (ico, label, attrs) => `<button class="btn ico-btn" ${attrs} aria-label="${label}" title="${label}">${ico}</button>`;
+const homeBtn = icoBtn('⌂', 'Accueil', 'data-action="go" data-view="home"');
+const menuBtn = icoBtn('☰', 'Menu enseignant', 'data-action="tab" data-tab="menu"');
+const hubBtn = () => icoBtn('🧰', SEANCE ? 'Ma séance' : 'Leçon ' + curLesson(), 'data-action="tab" data-tab="hub"');
 function render(){
   stopScan();
   let v = UI.view; const m = $('#main');
@@ -786,10 +791,10 @@ function render(){
   if (prof && UI.profUnlocked && v === 'home') { v = UI.view = 'prof'; UI.profTab = 'menu'; }
   if (v === 'home') { setTop(CFG.name, prof ? 'Tablette enseignant' : 'Tablette élève'); m.innerHTML = prof ? viewHomeProfLocked() : viewHomeEleve(); }
   else if (v === 'saisie') { setTop('Saisie · ' + lessonLabel(curLesson()), className(), prof && UI.profUnlocked ? hubBtn() : homeBtn); m.innerHTML = viewSaisie(); }
-  else if (v === 'tools') { setTop('🧰 Outils', className(), prof && UI.profUnlocked ? hubBtn() : homeBtn); m.innerHTML = viewTools(); }
-  else if (v === 'tool') { const T = TOOL_DEFS[UI.tool]; setTop(T.ico + ' ' + T.n, className(), `<button class="btn small" data-action="go" data-view="tools">🧰 Outils</button>`); m.innerHTML = T.view(); T.bind && T.bind(); }
-  else if (v === 'entry') { setTop(nameOf(UI.sid), lessonLabel(curLesson()), `<button class="btn small" data-action="go" data-view="saisie">▦ Élèves</button>`); m.innerHTML = viewEntry(); bindEntry(); }
-  else if (v === 'prof') { const t = UI.profTab, sec = sectOf(t); setTop(t === 'menu' || !sec ? 'Espace enseignant' : PSECT[sec].t + ' · ' + (t === 'frDetail' ? frTabName() + ' · ' + nameOf(UI.sid) : tabName(t)), className() + ' · ' + lessonLabel(curLesson()), t === 'menu' || !sec ? `<button class="btn small" data-action="lock" title="Verrouiller">🔒</button>` : menuBtn); m.innerHTML = viewProf(); afterProf(); }
+  else if (v === 'tools') { setTop('⏱ Outils', className(), prof && UI.profUnlocked ? hubBtn() : homeBtn); m.innerHTML = viewTools(); }
+  else if (v === 'tool') { const T = TOOL_DEFS[UI.tool]; setTop(T.ico + ' ' + T.n, className(), icoBtn('⏱', 'Outils', 'data-action="go" data-view="tools"')); m.innerHTML = T.view(); T.bind && T.bind(); }
+  else if (v === 'entry') { setTop(nameOf(UI.sid), lessonLabel(curLesson()), icoBtn('▦', 'Élèves', 'data-action="go" data-view="saisie"')); m.innerHTML = viewEntry(); bindEntry(); }
+  else if (v === 'prof') { const t = UI.profTab, sec = sectOf(t); setTop(t === 'menu' || !sec ? 'Espace enseignant' : t === 'hub' ? PSECT[sec].t : PSECT[sec].t + ' · ' + (t === 'frDetail' ? frTabName() + ' · ' + nameOf(UI.sid) : tabName(t)), className() + ' · ' + lessonLabel(curLesson()), t === 'menu' || !sec ? '' : menuBtn); m.innerHTML = viewProf(); afterProf(); }
   else if (v === 'send') { setTop('Envoyer mes saisies', 'QR code à scanner par l\'enseignant', homeBtn); m.innerHTML = viewSend(); afterSend(); }
   else if (v === 'receive') { setTop('Recevoir la ' + LECON, 'QR affiché par l\'enseignant', homeBtn); m.innerHTML = viewReceive(); afterReceive(); }
 }
@@ -797,10 +802,9 @@ function render(){
 /* ---------------- Accueil ---------------- */
 function viewRole(){
   return `<div class="home"><img class="home-logo" src="${ICON}" alt="">
-    <h2 class="center">${esc(CFG.name)}</h2>${CFG.sub ? `<p class="center muted">${esc(CFG.sub)}</p>` : ''}
-    <div class="card strong center" style="max-width:640px"><b>Cette tablette est…</b></div>
-    <div class="home-grid two"><button class="home-btn prof" data-action="setRole" data-r="prof"><span class="ico">🧑‍🏫</span>Tablette enseignant</button>
-    <button class="home-btn saisie" data-action="setRole" data-r="eleve"><span class="ico">📋</span>Tablette élève</button></div></div>`;
+    <div class="sec-head center-head"><div class="sec-title">${esc(CFG.name)}</div>${CFG.sub ? `<div class="sec-sub">${esc(CFG.sub)}</div>` : ''}</div>
+    <div class="home-grid two"><button class="home-btn prof" data-action="setRole" data-r="prof" aria-label="Tablette enseignant"><span class="ico">🧑‍🏫</span>Enseignant</button>
+    <button class="home-btn saisie" data-action="setRole" data-r="eleve" aria-label="Tablette élève"><span class="ico">🧒</span>Élève</button></div></div>`;
 }
 function lessonBanner(){
   const rs = ROOT.seance;
@@ -810,23 +814,21 @@ function lessonBanner(){
 function viewHomeEleve(){
   const ready = S.students.length > 0;
   return `<div class="home"><img class="home-logo" src="${ICON}" alt="">
-    ${ready ? lessonBanner() : `<div class="home-lesson"><div class="big">Aucune ${LECON} reçue</div><div class="muted">Scanne le QR de la ${LECON} affiché sur la tablette de l'enseignant.</div></div>`}
+    ${ready ? lessonBanner() : `<div class="home-lesson"><div class="big">📷 ➜ ${LECON === 'séance' ? 'Séance' : 'Leçon'} ?</div></div>`}
     <div class="home-grid ${elTools().length && on('outils') ? 'four' : ''}">
       <button class="home-btn saisie" data-action="go" data-view="${ready ? 'saisie' : 'receive'}"><span class="ico">✍️</span>Saisie</button>
-      <button class="home-btn stats" data-action="go" data-view="receive"><span class="ico">📷</span>Recevoir la ${LECON}</button>
-      <button class="home-btn send" data-action="go" data-view="send" ${ready ? '' : 'disabled'}><span class="ico">📤</span>Envoyer mes saisies</button>
+      <button class="home-btn stats" data-action="go" data-view="receive"><span class="ico">📷</span>Recevoir</button>
+      <button class="home-btn send" data-action="go" data-view="send" ${ready ? '' : 'disabled'}><span class="ico">📤</span>Envoyer</button>
       ${elTools().length && on('outils') ? `<button class="home-btn tools" data-action="go" data-view="tools"><span class="ico">🧰</span>Outils</button>` : ''}
     </div>
-    ${CFG.ressources.length ? `<button class="btn" data-action="resList">📚 Ressources</button>` : ''}
-    ${S.rt ? `<div class="card rt-card center"><b>🔁 Rattrapage de la leçon ${S.rt}</b></div>` : ''}
-    ${appURL() ? `<button class="btn ghost small" data-action="appQR">📲 QR pour installer l'appli sur une autre tablette</button>` : ''}
-    ${S.bc ? `<button class="btn orange" data-action="projBc">📊 Bilan de la classe · leçon ${S.bc.n}</button>` : ''}
-    <button class="btn ghost small" data-action="unlock">🔒 Espace enseignant</button></div>`;
+    ${S.rt ? `<div class="card rt-card center"><b>🔁 Rattrapage · leçon ${S.rt}</b></div>` : ''}
+    <div class="btn-row center-row home-icons">${CFG.fiches.length ? icoBtn('📖', 'Fiches', 'data-action="fiches"') : ''}${CFG.ressources.length ? icoBtn('📚', 'Ressources', 'data-action="resList"') : ''}
+      ${S.bc ? icoBtn('📊', 'Bilan de la classe · leçon ' + S.bc.n, 'data-action="projBc"') : ''}${appURL() ? icoBtn('📲', 'QR d\'accès à l\'appli', 'data-action="appQR"') : ''}</div></div>`;
 }
 function viewHomeProfLocked(){
   return `<div class="home"><img class="home-logo" src="${ICON}" alt="">${lessonBanner()}
-    <div class="home-grid two"><button class="home-btn prof" data-action="unlock"><span class="ico">🔒</span>Espace enseignant</button>
-    <button class="home-btn saisie" data-action="go" data-view="saisie"><span class="ico">✍️</span>Saisie directe</button></div></div>`;
+    <div class="home-grid two"><button class="home-btn prof" data-action="unlock" aria-label="Espace enseignant"><span class="ico">🔒</span>Enseignant</button>
+    <button class="home-btn saisie" data-action="go" data-view="saisie" aria-label="Saisie"><span class="ico">✍️</span>Saisie</button></div></div>`;
 }
 
 /* ---------------- Saisie : tuiles des élèves ---------------- */
@@ -865,7 +867,7 @@ function viewEntry(){
     h += `<div class="card field-card"><div class="fc-head"><h3>${esc(f.label)}${f.unit && f.type !== 'chrono' ? ` <small>(${esc(f.unit)})</small>` : ''}</h3>
       <div class="fc-info">${t != null ? `<span class="pill tgt">🎯 Cible : ${fmtF(f, t)}</span>` : ''}${pv != null ? `<span class="pill">Leçon ${prev} : ${fmtF(f, pv)}</span>` : ''}
       ${f.per === 'try' && k > 1 && Lv != null ? `<span class="pill strong" ${f.target ? gapCell(f, Lv, t) : ''}>${AGG_N[f.agg] || ''} : ${fmtF(f, Lv)}</span>` : ''}</div></div>
-      ${f.help ? `<div class="muted help">${esc(f.help)}</div>` : ''}${f.ressource ? `<div class="res-row">${resLink(f.ressource)}</div>` : ''}${miniChart(f, sid)}`;
+      ${f.ressource ? `<div class="res-row">${resLink(f.ressource)}</div>` : ''}${miniChart(f, sid)}`;
     if (f.type === 'calc') {
       h += `<div class="calc-row">${f.per === 'try' ? C.t.map((o, j) => `<div class="calc-cell" ${f.target ? gapCell(f, o[f.id], t) : ''}><small>T${j+1}</small><b>${fmtF(f, o[f.id])}</b></div>`).join('') :
         `<div class="calc-cell big" ${f.target ? gapCell(f, Lv, t) : ''}><b>${fmtF(f, Lv)}</b></div>`}</div>`;
@@ -876,12 +878,12 @@ function viewEntry(){
     h += '</div>';
   });
   h += obsCard(n, sid);
-  if (isProf() && UI.profUnlocked) h += `<div class="card"><h3>📝 Remarque de l'enseignant <small class="muted">(reste sur cette tablette)</small></h3>
+  if (isProf() && UI.profUnlocked) h += `<div class="card"><h3>📝</h3>
     <textarea id="prof-note" rows="2" style="width:100%" placeholder="Comportement, progrès, conseil, blessure…">${esc(noteOf(n, sid))}</textarea>
     <div class="btn-row">${['Très bon investissement','Progrès nets','Manque d\'engagement','Bavardages','Bon rôle d\'observateur','À encourager'].map(t => `<button class="chip small-chip" data-action="quickNote" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
   const list = sortedStudents().filter(s => ROOT.grp == null || ROOT.grp >= nbGroups() || (s.grp || 0) === ROOT.grp), i = list.findIndex(s => s.id === sid), nx = list[i + 1];
-  h += `<div class="btn-row spread entry-foot"><button class="btn" data-action="go" data-view="saisie">▦ Retour aux élèves</button>
-    ${nx ? `<button class="btn primary" data-action="entry" data-sid="${nx.id}">${esc(nameOf(nx.id))} ▶</button>` : ''}</div>`;
+  h += `<div class="btn-row spread entry-foot">${icoBtn('▦', 'Élèves', 'data-action="go" data-view="saisie"')}
+    ${nx ? `<button class="btn primary" data-action="entry" data-sid="${nx.id}" aria-label="Élève suivant">${esc(nameOf(nx.id))} ▶</button>` : ''}</div>`;
   return h;
 }
 function flagSaved(){ const f = $('#saved-flag'); if (f) { f.textContent = '✓ Enregistré'; clearTimeout(f._h); f._h = setTimeout(() => f.textContent = '', 1500); } }
@@ -913,170 +915,165 @@ function bindEntry(){
    Espace enseignant
    ===================================================================== */
 const PTABS = {
-  classe:{ n:'Classe & élèves', ico:'👥' }, groupes:{ n:'Groupes', ico:'🎨' }, lecons:{ n:SEANCE ? 'Réglages de la séance' : 'Paramètres du cycle', ico:'📅' },
-  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}),
-  hub:{ n:'Outils de la ' + LECON, ico:'🧰' }, lecon:{ n:'Réglages de la ' + LECON, ico:'✏️' }, appel:{ n:'Appel', ico:'✅' }, ...(CFG.roles.length ? { roles:{ n:'Rôles', ico:'🎭' } } : {}),
-  qr:{ n:'QR de la ' + LECON, ico:'📲' }, saisie:{ n:'Saisie (dépannage)', ico:'✍️' }, ...(Object.keys(TOOLS_ON).length ? { outils:{ n:'Outils de séance', ico:'⏱' } } : {}),
-  recup:{ n:'Récupérer les saisies', ico:'📥' }, fin:{ n:'Bilan de la ' + LECON, ico:'🏁' },
+  classe:{ n:'Classe & élèves', ico:'👥' }, groupes:{ n:'Groupes', ico:'🎨' }, lecons:{ n:SEANCE ? 'Réglages de la séance' : 'Paramètres du cycle', ico:'⚙️' },
+  ...(TFIELDS.length ? { cibles:{ n:'Cibles', ico:'🎯' } } : {}), ...(CFG.fiches.length ? { fiches:{ n:'Fiches', ico:'📖' } } : {}), demo:{ n:'Classe de démonstration', ico:'🧪' },
+  hub:{ n:SEANCE ? 'Ma séance' : 'Ma leçon', ico:'🧰' }, lecon:{ n:'Structure de la ' + LECON, ico:'🏗️' }, appel:{ n:'Appel', ico:'✅' }, ...(CFG.roles.length ? { roles:{ n:'Rôles', ico:'🎭' } } : {}),
+  qr:{ n:'Envoyer la ' + LECON, ico:'📲' }, saisie:{ n:'Saisie manuelle', ico:'✍️' }, ...(Object.keys(TOOLS_ON).length ? { outils:{ n:'Outils', ico:'⏱' } } : {}),
+  recup:{ n:'Récupérer', ico:'📥' }, fin:{ n:'Bilan de la ' + LECON, ico:'🏁' },
   resultats:{ n:'Résultats', ico:'📊' }, bilanL:{ n:'Bilan ' + (SEANCE ? 'de la séance' : 'par leçon'), ico:'🔎' }, classement:{ n:'Classement', ico:'🏆' },
   ...(CFG.filsRouges.some(fr => fr.actif) ? { filrouge:{ n:'Fils rouges', ico:'🧶' } } : {}),
   ...(CFG.grade.on && CFG.grade.items.length ? { notes:{ n:'Notes', ico:'📝' } } : {}), export:{ n:'Export & sauvegarde', ico:'💾' } };
-/* v1.5 : navigation reprise de Musculation 1.9 — 3 entrées : Préparer · Mes leçons (une tuile par leçon → outils de la leçon) · Suivi et bilans */
+/* v1.6 (Musculation 1.11 · Demi-fond 3.0) : bloc d'administration du cycle · bloc de gestion de la leçon · suivi.
+   Structure légère : boutons sans texte explicatif, onglets en icônes, bandeau aux couleurs du site EPS académique. */
 const PSECT = {
-  prep:   { ico:'🛠', t:SEANCE ? 'Préparer la séance' : 'Préparer le cycle', sub:'Élèves · groupes · ' + (SEANCE ? 'réglages' : 'leçons et réglages') + ' · cibles', tabs:['classe','groupes','lecons','cibles'] },
-  jour:   { ico:'🧰', t:SEANCE ? 'Ma séance' : 'Ma leçon', tabs:['hub','lecon','appel','roles','qr','saisie','outils','recup','fin'] },
-  bilans: { ico:'📊', t:'Suivi et bilans', get sub(){ return 'Résultats · bilans · classement' + (FRS.length ? ' · fils rouges' : '') + (PTABS.notes ? ' · notes' : '') + ' · export & sauvegarde'; }, tabs:['resultats','bilanL','classement','filrouge','notes','export'] } };
+  prep:   { ico:'🛠', t:SEANCE ? 'Préparer la séance' : 'Préparer le cycle', tabs:['classe','groupes','lecons','cibles','fiches','demo'] },
+  jour:   { ico:'🧰', t:SEANCE ? 'Ma séance' : 'Ma leçon', tabs:['hub','lecon','appel','roles','qr','saisie','recup','fin'] },
+  bilans: { ico:'📊', t:'Suivi et bilans', tabs:['resultats','bilanL','classement','filrouge','notes','export'] } };
 const tabOK = k => !!PTABS[k] && (k !== 'filrouge' || FRS.length) && (k !== 'cibles' || on('cibles')) && (k !== 'roles' || on('roles'));
 const tabName = k => k === 'filrouge' ? frTabName() : PTABS[k].n;
 function sectOf(tab){ return Object.keys(PSECT).find(k => PSECT[k].tabs.includes(tab)) || (tab === 'frDetail' ? 'bilans' : null); }
-/* état d'une leçon : 📝 à préparer · ▶️ en cours (appel, QR ou saisies) · ✅ terminée (marquée dans le bilan de la leçon ; rien n'est figé) */
+/* état d'une leçon : 📝 à préparer · ▶️ en cours (appel, QR ou saisies) · ✅ terminée (repère ; rien n'est figé) */
 function lessonStatus(n){ const L = lesson(n);
-  if (L.done) return { k:'done', t:'✅ Terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') };
-  return (L.started || S.students.some(s => res(n, s.id))) ? { k:'run', t:'▶️ En cours' } : { k:'todo', t:'📝 À préparer' }; }
+  if (L.done) return { k:'done', ico:'✅', t:'Terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') };
+  return (L.started || S.students.some(s => res(n, s.id))) ? { k:'run', ico:'▶️', t:'En cours' } : { k:'todo', ico:'📝', t:'À préparer' }; }
 const lessonsDone = () => Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).filter(n => lesson(n).done).length;
 const gotCount = n => S.students.filter(s => res(n, s.id)).length, presCount = n => S.students.filter(s => !isOff(attOf(n, s.id))).length;
 function lessonTile(n){
-  const L = lesson(n), st = lessonStatus(n), cur = n === curLesson();
-  return `<button class="ltile ${st.k} ${cur ? 'cur' : ''}" data-action="openLesson" data-n="${n}"><span class="lt-num">${n}</span>
-    <span class="lt-main"><b>${L.title ? esc(L.title) : 'Leçon ' + n}${L.ev ? ' 📝' : ''}</b><small>${st.k === 'done' ? '✅ terminée' : st.k === 'run' ? '▶️ en cours · ' + gotCount(n) + ' fiche(s)' : '📝 à préparer'}${cur ? ' · 📍' : ''}</small></span>
-    ${st.k === 'done' ? '<span class="lt-ok">✓</span>' : ''}</button>`;
+  const L = lesson(n), st = lessonStatus(n), cur = n === curLesson(), g = gotCount(n);
+  return `<button class="ltile ${st.k} ${cur ? 'cur' : ''}" data-action="openLesson" data-n="${n}" aria-label="Leçon ${n} · ${st.t}"><span class="lt-num">${n}</span>
+    <span class="lt-main"><b>${L.title ? esc(L.title) : 'Leçon ' + n}${L.ev ? ' 📝' : ''}</b><small>${st.ico}${st.k === 'run' && g ? ' 📥 ' + g : ''}${cur ? ' 📍' : ''}</small></span></button>`;
 }
-function bigSect(sec){ const P = PSECT[sec]; return `<button class="sect-btn" data-action="tab" data-tab="${P.tabs.find(tabOK)}"><span class="ico">${P.ico}</span><span><b>${P.t}</b><small>${P.sub}</small></span><span class="go">›</span></button>`; }
+/* gros bouton de rubrique : icône + nom, rien d'autre */
+const bigBtn = (ico, t, attrs, cls = '') => `<button class="sect-btn ${cls}" ${attrs}><span class="ico">${ico}</span><b>${t}</b></button>`;
+const bigSect = sec => bigBtn(PSECT[sec].ico, PSECT[sec].t, `data-action="tab" data-tab="${PSECT[sec].tabs.find(tabOK)}"`);
 function viewProf(){
   const t = UI.profTab, sec = sectOf(t);
   if (t === 'menu' || !sec) { UI.profTab = 'menu'; return profMenu(); }
-  const fn = { hub:profHub, lecon:profLecon, fin:profFin, groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport }[t];
+  const fn = { hub:profHub, lecon:profLecon, fin:profFin, groupes:profGroupes, bilanL:profBilanL, filrouge:profFilRouge, frDetail:() => frDetailView(UI.sid), classe:profClasse, lecons:profLecons, appel:profAppel, cibles:profCibles, roles:profRoles, qr:profQR, recup:profRecup, resultats:profResultats, classement:profClassement, notes:profNotes, export:profExport, fiches:profFiches, demo:profDemo }[t];
   return sectHeader(sec) + (fn ? fn() : '');
 }
 function profMenu(){
-  const N = S.settings.nbLessons;
-  return `${backupReminder()}<div class="card strong compact center menu-head"><b>🏫 ${esc(className())}</b> · ${S.students.length} élève(s)${SEANCE ? '' : ` · ${lessonsDone()}/${N} leçon(s) terminée(s)`}${classChips()}</div>
+  const N = S.settings.nbLessons, many = Object.keys(ROOT.classes).length > 1;
+  return `${backupReminder()}<div class="menu-class"><b>🏫 ${esc(className())}</b><span class="mc-n">👥 ${S.students.length}${SEANCE ? '' : ` · ✅ ${lessonsDone()}/${N}`}</span>${many ? classChips(true) : ''}</div>
     ${bigSect('prep')}
-    ${SEANCE ? `<button class="sect-btn hl" data-action="openLesson" data-n="1"><span class="ico">🧰</span><span><b>Ma séance</b><small>Appel · QR · saisie · récupérer · bilan — ${lessonStatus(1).t}</small></span><span class="go">›</span></button>`
-      : `<div class="card compact"><h3 class="lt-h">📅 Mes leçons <span class="muted">· touchez la leçon sur laquelle vous allez</span></h3><div class="ltiles">${Array.from({ length:N }, (_, i) => lessonTile(i + 1)).join('')}</div></div>`}
+    ${SEANCE ? bigBtn('🧰', 'Ma séance', 'data-action="openLesson" data-n="1"', 'hl')
+      : `<div class="lessons-box"><h2>📅 Mes leçons</h2><div class="ltiles">${Array.from({ length:N }, (_, i) => lessonTile(i + 1)).join('')}</div></div>`}
+    ${bigBtn('📥', 'Récupérer les saisies', 'data-action="tab" data-tab="recup"')}
     ${bigSect('bilans')}
-    <div class="btn-row center-row"><button class="btn small" data-action="demoClass">🧪 Classe de démonstration</button></div>
     ${appQRCard()}`;
 }
-function subTabs(sec){ return `<div class="stabs">${PSECT[sec].tabs.filter(tabOK).map(k => `<button class="stab ${UI.profTab === k || (k === 'filrouge' && UI.profTab === 'frDetail') ? 'on' : ''}" data-action="tab" data-tab="${k}">${PTABS[k].ico} ${esc(tabName(k))}</button>`).join('')}</div>`; }
+function subTabs(sec){ return `<div class="stabs">${PSECT[sec].tabs.filter(tabOK).map(k => { const nm = tabName(k), on_ = UI.profTab === k || (k === 'filrouge' && UI.profTab === 'frDetail');
+  return `<button class="stab ${on_ ? 'on' : ''}" data-action="tab" data-tab="${k}" aria-label="${esc(nm)}" title="${esc(nm)}">${PTABS[k].ico}</button>`; }).join('')}</div>`; }
+/* bandeau façon site EPS académique : dégradé vert, titre en capitales, équerres blanches */
 function sectHeader(sec){
-  const P = PSECT[sec], back = `<button class="btn small" data-action="tab" data-tab="menu">← Menu enseignant</button>`;
-  if (sec === 'jour') { const n = curLesson(), st = lessonStatus(n);
-    return `<div class="btn-row nav-row">${back}${UI.profTab !== 'hub' ? `<button class="btn small" data-action="tab" data-tab="hub">🧰 Outils de la ${LECON}</button>` : ''}</div>
-      <div class="card strong compact"><div class="btn-row spread"><h2 class="lh-t">🧰 ${SEANCE ? 'Séance' : `Leçon ${n}/${S.settings.nbLessons}`}${lesson(n).title ? ' · ' + esc(lesson(n).title) : ''}${lesson(n).ev ? ' · 📝 évaluation' : ''}</h2><span class="st st-${st.k}">${st.t}</span></div>
+  const P = PSECT[sec];
+  if (sec === 'jour') { const n = curLesson(), st = lessonStatus(n), L = lesson(n), fl = fichesOf(n);
+    return `<div class="sec-head"><div class="sh-top"><div class="sec-title">${SEANCE ? 'Séance' : `Leçon ${n}/${S.settings.nbLessons}`}${L.title ? ' · ' + esc(L.title) : ''}${L.ev ? ' 📝' : ''}</div>
+        <span class="sh-ico">${fl.length ? icoBtn('📖', 'Fiches de la leçon', 'data-action="fiches" data-n="' + n + '"') : ''}${PTABS.outils ? icoBtn('⏱', 'Outils', 'data-action="tab" data-tab="outils"') : ''}<span class="st st-${st.k}" title="${st.t}">${st.ico}</span></span></div>
         ${SEANCE ? '' : `<div class="lpick">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="lp ${l === n ? 'on' : ''} ${lesson(l).done ? 'dn' : ''}" data-action="openLesson" data-n="${l}">${l}<small>${lesson(l).done ? '✅' : lesson(l).ev ? '📝' : ''}</small></button>`).join('')}</div>`}</div>
       ${UI.profTab !== 'hub' ? subTabs(sec) : ''}`; }
-  return `<div class="btn-row nav-row">${back}</div><div class="card strong compact"><h2 class="lh-t">${P.ico} ${P.t}</h2></div>${subTabs(sec)}`;
+  return `<div class="sec-head"><div class="sec-title">${P.t}</div></div>${subTabs(sec)}`;
 }
-/* 🧰 les outils de la leçon choisie, dans l'ordre du déroulement */
+/* 🧰 gestion de la leçon : les outils dans l'ordre du déroulement, icône + nom */
 function profHub(){
-  const n = curLesson(), L = lesson(n), pres = presCount(n), off = S.students.length - pres, got = gotCount(n);
-  const tool = (tab, ico, t, sub, cls = '') => tabOK(tab) ? `<button class="hub-btn ${cls}" data-action="tab" data-tab="${tab}"><span class="ico">${ico}</span><b>${t}</b><small>${sub}</small></button>` : '';
-  return `<div class="hub">
-    ${tool('lecon', '✏️', 'Réglages de la ' + LECON, `${L.title ? esc(L.title) + ' · ' : ''}${INPUTS.some(f => f.per === 'try') ? tries(n) + ' essai(s)' : ''}${L.ev ? ' · 📝 évaluation' : ''}`)}
-    ${tool('appel', '✅', 'Faire l\'appel', Object.keys(L.att).length || L.started ? `${pres} présent(s) · ${off} absent(s)/dispensé(s)` : 'à faire avant les QR codes')}
-    ${tool('roles', '🎭', 'Rôles du jour', CFG.rotate ? 'rotation automatique dans les groupes' : 'à attribuer')}
-    ${tool('qr', '📲', 'Envoyer la ' + LECON, 'QR à scanner sur les tablettes élèves', 'hl')}
-    ${tool('saisie', '✍️', 'Saisie (dépannage)', 'saisir pour un élève sur cette tablette')}
-    ${tool('outils', '⏱', 'Outils de séance', Object.keys(TOOLS_ON).map(k => TOOL_DEFS[k] ? TOOL_DEFS[k].n.toLowerCase() : '').filter(Boolean).slice(0, 4).join(' · '))}
-    ${tool('recup', '📥', 'Récupérer les saisies', `${got}/${pres} fiche(s) reçue(s) · scanner les tablettes`, 'hl')}
-    ${tool('fin', '🏁', 'Bilan de la ' + LECON, L.done ? '✅ terminée le ' + new Date(L.done).toLocaleDateString('fr-FR') : 'qui progresse, qui décroche · terminer la ' + LECON, L.done ? 'okb' : '')}</div>`;
+  const n = curLesson(), L = lesson(n), pres = presCount(n), got = gotCount(n);
+  const tool = (tab, cls = '', badge = '') => tabOK(tab) ? `<button class="hub-btn ${cls}" data-action="tab" data-tab="${tab}"><span class="ico">${PTABS[tab].ico}</span><b>${PTABS[tab].n}</b>${badge ? `<span class="hb-badge">${badge}</span>` : ''}</button>` : '';
+  return `<div class="hub">${tool('lecon')}${tool('appel', '', Object.keys(L.att).length ? '👥 ' + pres : '')}${tool('roles')}${tool('qr', 'hl')}${tool('saisie')}
+    ${tool('recup', 'hl', got ? '📥 ' + got + '/' + pres : '')}${tool('fin', L.done ? 'okb' : '', L.done ? '✅' : '')}</div>`;
 }
-const flowNext = (tab, lab) => tabOK(tab) ? `<div class="flow-next"><button class="btn primary big-next" data-action="tab" data-tab="${tab}">${lab} →</button></div>` : '';
+const flowNext = tab => tabOK(tab) ? `<div class="flow-next"><button class="btn primary big-next" data-action="tab" data-tab="${tab}" aria-label="Suivant : ${esc(PTABS[tab].n)}" title="Suivant : ${esc(PTABS[tab].n)}">${PTABS[tab].ico} ➜</button></div>` : '';
+/* 🏗️ structure de la leçon : titre, essais, évaluation, fiches liées */
 function profLecon(){
   const n = curLesson(), L = lesson(n);
-  return `<div class="card"><h3>${SEANCE ? 'La séance' : 'Leçon ' + n}</h3>
-      <div class="form-row"><span>Titre / thème</span><button class="btn small" data-action="lessonTitle">${esc(L.title || '—')} ✎</button></div>
-      ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Nombre d'essais par élève</span>${stepper('tries', L.tries)}</div>` : ''}
-      ${SEANCE ? '' : `<div class="form-row"><span>Leçon d'évaluation (comptée dans les notes)</span><button class="btn small ${L.ev ? 'green' : ''}" data-action="toggleEv">${L.ev ? '✓ Oui' : 'Non'}</button></div>`}</div>
-    <p class="muted center">Réglages valables pour toute la classe (paramètres de l'activité, fonctions affichées, fils rouges) : Menu → ${PSECT.prep.ico} ${PSECT.prep.t}.</p>` + flowNext('appel', '✅ Suivant : faire l\'appel');
+  return `<div class="card">
+      <div class="form-row"><span>Titre</span><button class="btn small" data-action="lessonTitle" aria-label="Titre">${esc(L.title || '—')} ✎</button></div>
+      ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Essais</span>${stepper('tries', L.tries)}</div>` : ''}
+      ${SEANCE ? '' : `<div class="form-row"><span>Évaluation</span><button class="btn small ${L.ev ? 'green' : ''}" data-action="toggleEv">${L.ev ? '✓' : '—'}</button></div>`}
+      ${CFG.fiches.length ? `<div class="form-row"><span>📖</span><div class="choices">${CFG.fiches.map(f => { const on_ = fichesOf(n).includes(f);
+        return `<button class="chip ${on_ ? 'on' : ''}" data-action="ficheLesson" data-id="${esc(f.id)}">${esc(f.icone || '📖')} ${esc(f.titre)}</button>`; }).join('')}</div></div>` : ''}</div>` + flowNext('appel');
 }
 function profFin(){
   const n = curLesson(), L = lesson(n), nx = n < S.settings.nbLessons && !SEANCE ? n + 1 : 0;
   UI.bilN = n;
   return `<div class="card fin-card"><div id="wait-box">${waitList()}</div>
-      <div class="btn-row" style="margin-top:10px">${L.done ? `<span class="st st-done">✅ ${SEANCE ? 'Séance terminée' : 'Leçon terminée'}</span><button class="btn small ghost" data-action="endLesson">↺ Remettre en cours</button>`
-        : `<button class="btn green" data-action="endLesson">🏁 Marquer la ${LECON} terminée</button>`}
-      <button class="btn small" data-action="tab" data-tab="recup">📥 Scanner d'autres tablettes</button></div>
-      <p class="muted small">« Terminée » sert de repère dans Mes leçons (✅). Les saisies restent modifiables et les QR des retardataires sont toujours acceptés.</p></div>
-    ${profBilanL()}${nx ? `<div class="flow-next"><button class="btn primary big-next" data-action="openLesson" data-tab="hub" data-n="${nx}">▶ Préparer la leçon ${nx} →</button></div>` : ''}`;
+      <div class="btn-row" style="margin-top:10px">${L.done ? `<span class="st st-done">✅</span>${icoBtn('↺', 'Remettre en cours', 'data-action="endLesson"')}`
+        : `<button class="btn green" data-action="endLesson" aria-label="Marquer la ${LECON} terminée" title="Marquer la ${LECON} terminée">🏁 ✅</button>`}
+      ${icoBtn('📥', 'Scanner d\'autres tablettes', 'data-action="tab" data-tab="recup"')}</div></div>
+    ${profBilanL()}${nx ? `<div class="flow-next"><button class="btn primary big-next" data-action="openLesson" data-tab="hub" data-n="${nx}" aria-label="Leçon ${nx}">▶ ${nx}</button></div>` : ''}`;
 }
-function classChips(){
-  return `<div class="filters"><b>Classe :</b>${Object.values(ROOT.classes).map(c => `<button class="chip ${c.id === S.id ? 'on' : ''}" data-action="useClass" data-c="${c.id}">${esc(className(c))}</button>`).join('')}
-    <button class="chip" data-action="addClass">＋ Nouvelle classe</button></div>`;
+function profDemo(){
+  return `<div class="card center"><button class="btn big" data-action="demoClass" aria-label="Créer la classe de démonstration">🧪 ＋</button></div>`;
+}
+function classChips(compact){
+  return `<div class="filters">${Object.values(ROOT.classes).map(c => `<button class="chip ${c.id === S.id ? 'on' : ''}" data-action="useClass" data-c="${c.id}">${esc(className(c))}</button>`).join('')}
+    ${compact ? '' : `<button class="chip" data-action="addClass" aria-label="Nouvelle classe" title="Nouvelle classe">＋</button>`}</div>`;
 }
 function stepper(action, val, disp){ return `<div class="stepper"><button class="cbtn" data-action="${action}" data-d="-1">−</button><b>${disp ?? val}</b><button class="cbtn" data-action="${action}" data-d="1">+</button></div>`; }
 function profClasse(){
   const list = sortedStudents();
   return `${classChips()}
-    <div class="card"><div class="btn-row spread"><h3 style="margin:0">${esc(className())} · ${list.length} élève(s)</h3>
-      <div class="btn-row"><button class="btn small" data-action="renameClass">✎ Renommer</button><button class="btn small red" data-action="delClass">🗑 Supprimer la classe</button></div></div></div>
-    <div class="card"><h3>Ajouter des élèves</h3>
-      <div class="btn-row"><label class="btn primary">📂 Importer un fichier (Pronote, Excel, CSV)<input type="file" id="imp-students" accept=".xlsx,.xls,.csv,.txt,.ods" hidden></label>
-      <button class="btn" data-action="pasteStudents">📋 Coller une liste</button><button class="btn" data-action="addStudent">＋ Un élève</button></div>
-      <p class="muted">Une ligne par élève : « NOM Prénom » ou NOM et Prénom dans deux colonnes.</p></div>
-    <div class="card"><div class="btn-row spread"><h3 style="margin:0">Liste${CFG.sexe ? ' · F / G : touchez pour changer (sert à la mixité des groupes)' : ''}</h3><button class="btn small" data-action="tab" data-tab="groupes">🎨 Groupes →</button></div>
+    <div class="card"><div class="btn-row spread"><h3 style="margin:0">${esc(className())} · 👥 ${list.length}</h3>
+      <div class="btn-row">${icoBtn('✎', 'Renommer la classe', 'data-action="renameClass"')}${icoBtn('🗑', 'Supprimer la classe', 'data-action="delClass"').replace('ico-btn', 'ico-btn red')}</div></div>
+      <div class="btn-row" style="margin-top:8px"><label class="btn primary ico-btn" aria-label="Importer un fichier (Pronote, Excel, CSV)" title="Importer un fichier (Pronote, Excel, CSV)">📂<input type="file" id="imp-students" accept=".xlsx,.xls,.csv,.txt,.ods" hidden></label>
+      ${icoBtn('📋', 'Coller une liste', 'data-action="pasteStudents"')}${icoBtn('＋', 'Ajouter un élève', 'data-action="addStudent"')}</div></div>
+    <div class="card">
       <div class="st-list">${list.map(s => `<div class="st-row">${band(s.id).replace('class="band"', 'class="band inl"')}${CFG.sexe ? `<button class="sx-b ${s.sx || ''}" data-action="cycleSx" data-sid="${s.id}">${s.sx || '?'}</button>` : ''}
-        <span class="st-n"><b>${esc(s.nom || '')}</b> ${esc(s.prenom || '')}</span><button class="btn small ghost" data-action="editStudent" data-sid="${s.id}">✎</button><button class="btn small ghost" data-action="delStudent" data-sid="${s.id}">🗑</button></div>`).join('') || '<p class="muted">Aucun élève pour l\'instant.</p>'}</div></div>`;
+        <span class="st-n"><b>${esc(s.nom || '')}</b> ${esc(s.prenom || '')}</span><button class="btn small ghost" data-action="editStudent" data-sid="${s.id}" aria-label="Modifier">✎</button><button class="btn small ghost" data-action="delStudent" data-sid="${s.id}" aria-label="Supprimer">🗑</button></div>`).join('') || '<p class="center">👥 0</p>'}</div></div>`;
 }
 function profLecons(){
   const n = curLesson(), L = lesson(n);
   if (SEANCE) return `<div class="card"><h3>La séance</h3>
       <div class="form-row"><span>Titre / thème (facultatif)</span><button class="btn small" data-action="lessonTitle">${esc(L.title || '—')} ✎</button></div>
       ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Nombre d'essais par élève</span>${stepper('tries', L.tries)}</div>` : ''}</div>
-    <div class="card"><h3>🔄 Nouvelle séance</h3><p class="muted">Pour rejouer la séance avec cette classe : les saisies, l'appel et les remarques sont effacés (pensez à l'export Excel avant). Les élèves, groupes et cibles sont gardés.</p>
-      <div class="btn-row"><button class="btn" data-action="excel">📊 Export Excel d'abord</button><button class="btn red" data-action="newSeance">🔄 Nouvelle séance</button></div></div>` + paramsCard() + displayCard() + frChoiceCard() + newCycleCard();
-  return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Nombre de leçons du cycle</h3>${stepper('nbLessons', S.settings.nbLessons)}</div></div>
-    <div class="card"><h3>Régler une leçon <span class="muted">· le jour J, passez plutôt par Mes leçons</span></h3><div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="chip ${l === n ? 'on' : ''} ${lesson(l).ev ? 'ev' : ''}" data-action="setLesson" data-n="${l}">${l}${lesson(l).ev ? ' 📝' : ''}</button>`).join('')}</div></div>
+    <div class="card"><h3>🔄 Nouvelle séance</h3>
+      <div class="btn-row">${icoBtn('📊', 'Export Excel', 'data-action="excel"')}${icoBtn('🔄', 'Nouvelle séance', 'data-action="newSeance"').replace('ico-btn', 'ico-btn red')}</div></div>` + paramsCard() + displayCard() + frChoiceCard() + newCycleCard();
+  return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Leçons</h3>${stepper('nbLessons', S.settings.nbLessons)}</div></div>
+    <div class="card"><h3>Leçon</h3><div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(l => `<button class="chip ${l === n ? 'on' : ''} ${lesson(l).ev ? 'ev' : ''}" data-action="setLesson" data-n="${l}">${l}${lesson(l).ev ? ' 📝' : ''}</button>`).join('')}</div></div>
     <div class="card"><h3>Leçon ${n}</h3>
       <div class="form-row"><span>Titre / thème</span><button class="btn small" data-action="lessonTitle">${esc(L.title || '—')} ✎</button></div>
       ${INPUTS.some(f => f.per === 'try') ? `<div class="form-row"><span>Nombre d'essais par élève</span>${stepper('tries', L.tries)}</div>` : ''}
-      <div class="form-row"><span>Leçon d'évaluation (comptée dans les notes)</span><button class="btn small ${L.ev ? 'green' : ''}" data-action="toggleEv">${L.ev ? '✓ Oui' : 'Non'}</button></div></div>` + paramsCard() + displayCard() + frChoiceCard() + newCycleCard();
+      <div class="form-row"><span>Évaluation</span><button class="btn small ${L.ev ? 'green' : ''}" data-action="toggleEv">${L.ev ? '✓' : '—'}</button></div></div>` + paramsCard() + displayCard() + frChoiceCard() + newCycleCard();
 }
 function profAppel(){
   const n = curLesson();
   const list = sortedStudents(), cnt = k => list.filter(s => attOf(n, s.id) === k).length;
-  return `<div class="card"><b>Touchez un élève pour choisir : présent, absent, dispensé, inapte partiel, sans tenue.</b>
-    <div class="att-sum"><span class="tag ok">✓ ${cnt(0)} présent(s)</span>${[1,2,3,4].map(k => cnt(k) ? `<span class="tag ${ATT[k].cls}">${ATT[k].ico} ${cnt(k)} ${ATT[k].n.toLowerCase()}</span>` : '').join('')}</div>
-    <p class="muted small">« Inapte partiel » et « sans tenue » : l'élève reste dans les saisies (exercice adapté, rôle d'observateur…).</p></div>${groupChips(UI.appelG ?? null, 'appelGrp')}
+  return `<div class="card"><div class="att-sum"><span class="tag ok">✓ ${cnt(0)} présent(s)</span>${[1,2,3,4].map(k => cnt(k) ? `<span class="tag ${ATT[k].cls}">${ATT[k].ico} ${cnt(k)} ${ATT[k].n.toLowerCase()}</span>` : '').join('')}</div>
+</div>${groupChips(UI.appelG ?? null, 'appelGrp')}
     <div class="tiles">${list.filter(s => UI.appelG == null || (s.grp || 0) === UI.appelG).map(s => { const a = attOf(n, s.id);
-      return `<button class="tile att ${a ? ATT[a].cls : 'ok'}" data-action="pickAtt" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span><span class="meta">${a ? ATT[a].ico + ' ' + ATT[a].n : '✓ Présent'}</span></button>`; }).join('')}</div>` + flowNext(tabOK('roles') ? 'roles' : 'qr', tabOK('roles') ? '🎭 Suivant : les rôles' : '📲 Suivant : envoyer la ' + LECON);
+      return `<button class="tile att ${a ? ATT[a].cls : 'ok'}" data-action="pickAtt" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span><span class="meta">${a ? ATT[a].ico + ' ' + ATT[a].n : '✓ Présent'}</span></button>`; }).join('')}</div>` + flowNext(tabOK('roles') ? 'roles' : 'qr');
 }
 function profCibles(){
   const ls = Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1), from = UI.ciblesL || Math.max(1, curLesson() - 1);
-  return `<div class="card"><h3>Calculer les cibles à partir des résultats</h3>
+  return `<div class="card"><h3>🎯</h3>
     <div class="btn-row"><span>Leçon</span><select id="cib-l">${ls.map(l => `<option value="${l}" ${l === from ? 'selected' : ''}>${l}</option>`).join('')}<option value="all" ${from === 'all' ? 'selected' : ''}>toutes</option></select>
       <button class="btn small primary" data-action="autoTargets" data-m="best">Meilleur résultat</button><button class="btn small" data-action="autoTargets" data-m="mean">Moyenne</button>
       <span>puis</span><button class="btn small" data-action="shiftTargets" data-d="1">＋1 cran</button><button class="btn small" data-action="shiftTargets" data-d="-1">−1 cran</button></div>
-    <p class="muted">La cible reste la référence jusqu'au prochain changement. Les cases restent modifiables une par une.</p></div>
+</div>
     <div class="card scroll-x"><table class="tbl"><thead><tr><th>Élève</th>${TFIELDS.map(f => `<th>${esc(f.label)}${f.unit ? ` (${esc(f.unit)})` : ''}</th>`).join('')}</tr></thead><tbody>
     ${sortedStudents().map(s => `<tr><td class="nm">${band(s.id)}${esc(nameOf(s.id))}</td>${TFIELDS.map(f => `<td><input type="number" step="any" inputmode="decimal" class="tg-in" data-sid="${s.id}" data-f="${f.id}" value="${targetOf(s.id, f) ?? ''}"></td>`).join('')}</tr>`).join('')}
     </tbody></table></div>`;
 }
 function profRoles(){
   const n = curLesson();
-  return `<div class="card"><div class="btn-row spread"><b>Leçon ${n} · ${CFG.rotate ? 'rotation automatique dans chaque groupe' : 'rôles attribués à la main'}</b>
-    <div class="btn-row">${CFG.rotate ? `<button class="btn small" data-action="shiftRoles">🔄 Décaler les rôles</button>` : ''}<button class="btn small ghost" data-action="resetRoles">↺ Réinitialiser</button></div></div>
-    <p class="muted">Touchez un élève pour changer son rôle.</p></div>
-    <div class="legend">${CFG.roles.map((r, i) => `<span class="tag role r${i % 6}">${esc(r.n)}</span>${r.d ? ` <small class="muted">${esc(r.d)}</small>` : ''}`).join(' · ')}</div>
+  return `<div class="card"><div class="btn-row spread"><b>🎭 Leçon ${n}</b>
+    <div class="btn-row">${CFG.rotate ? icoBtn('🔄', 'Décaler les rôles', 'data-action="shiftRoles"') : ''}${icoBtn('↺', 'Réinitialiser', 'data-action="resetRoles"')}</div></div></div>
+    <div class="legend">${CFG.roles.map((r, i) => `<span class="tag role r${i % 6}">${esc(r.n)}</span>`).join(' · ')}</div>
     ${Array.from({ length:nbGroups() }, (_, g) => { const mates = sortedStudents().filter(s => (s.grp || 0) === g); if (!mates.length) return '';
       return `<div class="card">${nbGroups() > 1 ? `<h3><span class="dot" style="background:${groupColor(g).c}"></span> Groupe ${groupColor(g).n}</h3>` : ''}<div class="tiles">
         ${mates.map(s => { const i = roleIdx(n, s.id), a = attOf(n, s.id); return `<button class="tile ${a ? 'off' : ''}" data-action="cycleRole" data-sid="${s.id}">${band(s.id)}<span class="name">${esc(nameOf(s.id))}</span>
-          ${a ? `<span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : i != null ? `<span class="tag role r${i % 6}">${esc(CFG.roles[i].n)}</span>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}` + flowNext('qr', '📲 Suivant : envoyer la ' + LECON);
+          ${a ? `<span class="tag ${ATT[a].cls}">${ATT[a].n}</span>` : i != null ? `<span class="tag role r${i % 6}">${esc(CFG.roles[i].n)}</span>` : ''}</button>`; }).join('')}</div></div>`; }).join('')}` + flowNext('qr');
 }
 function profQR(){
-  return `<div class="card center"><b>Sur chaque tablette élève : Accueil → 📷 Recevoir la leçon.</b><br><span class="muted">Écran à 30–40 cm, luminosité au maximum. Les QR défilent seuls ; touchez un numéro manquant pour l'afficher.</span></div>
-    <div id="qr-seance" class="center">Préparation…</div>
-    <div class="btn-row" style="justify-content:center;margin-top:12px"><button class="btn" data-action="fileSeance">📤 Partager la leçon en fichier (AirDrop…)</button></div>${rattrapCard()}` + flowNext('recup', '📥 Fin de ' + LECON + ' : récupérer les saisies');
+  return `<div id="qr-seance" class="center">…</div>
+    <div class="btn-row center-row" style="margin-top:12px">${icoBtn('📤', 'Partager la leçon en fichier (AirDrop…)', 'data-action="fileSeance"')}</div>${rattrapCard()}` + flowNext('recup');
 }
 function waitList(){
   const n = curLesson(), got = S.students.filter(s => res(n, s.id)), miss = S.students.filter(s => !res(n, s.id) && !attOf(n, s.id));
-  return `<b>Leçon ${n} : ${got.length} fiche(s) reçue(s)</b>${miss.length ? `<div class="muted">Sans saisie : ${miss.map(s => esc(nameOf(s.id))).join(', ')}</div>` : '<div class="muted">Tous les élèves présents ont une saisie.</div>'}`;
+  return `<b>📥 ${got.length}/${presCount(n)}</b>${miss.length ? `<div class="miss">${miss.map(s => `<span class="tag">${esc(nameOf(s.id))}</span>`).join(' ')}</div>` : ' ✅'}`;
 }
 function profRecup(){
-  return `<div class="card center"><b>Sur chaque tablette élève : 📤 Envoyer mes saisies, puis scannez ici.</b><br><span class="muted">La caméra reste allumée : enchaînez les tablettes.</span></div>
-    <div class="card" id="wait-box">${waitList()}</div><div id="scan-area"></div>
-    <div class="btn-row" style="justify-content:center;margin-top:12px"><label class="btn">📂 Importer un fichier (.json)<input type="file" id="file-sync" accept=".json,application/json" hidden></label></div>` + flowNext('fin', '🏁 Suivant : bilan de la ' + LECON);
+  return `<div class="card" id="wait-box">${waitList()}</div><div id="scan-area"></div>
+    <div class="btn-row center-row" style="margin-top:12px"><label class="btn ico-btn" aria-label="Importer un fichier" title="Importer un fichier">📂<input type="file" id="file-sync" accept=".json,application/json" hidden></label></div>` + flowNext('fin');
 }
 function profResultats(){
   const n = UI.resL || curLesson(), ls = Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1), shown = FIELDS;
@@ -1106,7 +1103,7 @@ function stuDetail(sid){
     ${CFG.grade.on && gradeItems().length ? (() => { const G = gradeOf(sid); return `<h3 style="margin-top:14px">Note : ${G.onTotal == null ? '—' : fmtN(G.onTotal, 2) + ' / ' + CFG.grade.total}</h3>`; })() : ''}
     ${FRS.length ? `<h3 style="margin-top:14px">Fils rouges</h3>${frStrip(sid)}<p>${FRS.map(fr => `${esc(fr.nom)} : ${frFinal(fr, sid) ? '<b>' + COMP_LV[frFinal(fr, sid)].n + '</b>' : frSuggest(fr, sid) ? 'proposé ' + COMP_LV[frSuggest(fr, sid)].n : '—'}`).join(' · ')}</p>` : ''}
     ${(() => { const r = ls.map(l => noteOf(l, sid) ? `<li>${SEANCE ? '' : 'L' + l + ' : '}${esc(noteOf(l, sid))}</li>` : '').join(''); return r ? `<h3 style="margin-top:14px">📝 Remarques</h3><ul>${r}</ul>` : ''; })()}
-    <div class="btn-row spread no-print" style="margin-top:12px"><button class="btn" data-print>🖨 Imprimer la fiche</button><button class="btn primary" data-close>Fermer</button></div>`, { wide:true });
+    <div class="btn-row spread no-print" style="margin-top:12px">${icoBtn('🖨', 'Imprimer / PDF', 'data-print')}${icoBtn('✕', 'Fermer', 'data-close')}</div>`, { wide:true });
   const m = $('#modal-root .modal'); m.querySelector('[data-close]').onclick = closeModal;
   m.querySelector('[data-print]').onclick = () => { document.body.classList.add('print-modal'); window.print(); setTimeout(() => document.body.classList.remove('print-modal'), 500); };
 }
@@ -1119,17 +1116,15 @@ function profNotes(){
       <td><b class="note">${R.onTotal == null ? '—' : fmtN(R.onTotal, 2)}</b></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 function profExport(){
-  return `<div class="card"><h3>Export</h3><div class="btn-row"><button class="btn primary" data-action="excel">📊 Export Excel (${esc(className())})</button>
-      <button class="btn" data-action="backup">💾 Sauvegarde complète (.neps)</button><label class="btn">📂 Restaurer / importer<input type="file" id="file-sync" accept=".neps,.json,application/json" hidden></label></div>
-      <p class="muted small">Dernière sauvegarde : ${ROOT.lastBackup ? new Date(ROOT.lastBackup).toLocaleDateString('fr-FR') : 'jamais'} · le fichier .neps n'est lisible que par cette appli.</p></div>
-    <div class="card"><h3>🧪 Classe de démonstration</h3><p class="muted">18 élèves fictifs avec des résultats, pour tester ou présenter l'appli. Elle se supprime comme une classe normale.</p><button class="btn" data-action="demoClass">🧪 Créer la classe de démonstration</button></div>
+  return `<div class="card"><div class="btn-row">${icoBtn('📊', 'Export Excel', 'data-action="excel"').replace('ico-btn', 'ico-btn primary')}${icoBtn('💾', 'Sauvegarde complète (.neps)', 'data-action="backup"')}<label class="btn ico-btn" aria-label="Restaurer / importer" title="Restaurer / importer">📂<input type="file" id="file-sync" accept=".neps,.json,application/json" hidden></label>
+      <span class="muted">💾 ${ROOT.lastBackup ? new Date(ROOT.lastBackup).toLocaleDateString('fr-FR') : '—'}</span></div></div>
     <div class="card"><h3>Réglages</h3>
-      <div class="form-row"><span>Code enseignant (4 chiffres)</span><button class="btn small" data-action="setPin">${'•'.repeat(4)} ✎</button></div>
-      <div class="form-row"><span>Adresse en ligne de l'appli (QR d'accès)</span><button class="btn small" data-action="setAppUrl">${appURL() ? esc(appURL()) + ' ✎' : '✎ Saisir'}</button></div>
-      <div class="form-row"><span>Rôle de cette tablette</span><button class="btn small" data-action="toEleve">📋 Passer en tablette élève</button></div>
-      <div class="form-row"><span>Effacer les saisies de ${SEANCE ? 'la séance' : 'la leçon ' + curLesson()}</span><button class="btn small red" data-action="clearLesson">🗑 Effacer</button></div></div>
+      <div class="form-row"><span>🔒 Code</span><button class="btn small" data-action="setPin">${'•'.repeat(4)} ✎</button></div>
+      <div class="form-row"><span>📲 Adresse</span><button class="btn small" data-action="setAppUrl">${appURL() ? esc(appURL()) + ' ✎' : '✎ Saisir'}</button></div>
+      <div class="form-row"><span>🧒 Tablette élève</span>${icoBtn('➜', 'Passer en tablette élève', 'data-action="toEleve"')}</div>
+      <div class="form-row"><span>🗑 ${SEANCE ? 'Séance' : 'Leçon ' + curLesson()}</span>${icoBtn('🗑', 'Effacer les saisies', 'data-action="clearLesson"').replace('ico-btn', 'ico-btn red')}</div></div>
     ${appQRCard()}
-    <div class="card muted">${esc(CFG.name)} · v${esc(APP_VERSION)}${CFG.author ? ' · ' + esc(CFG.author) : ''} · conçue avec la Fabrique N'EPS</div>`;
+    <div class="card muted">${esc(CFG.name)} · v${esc(APP_VERSION)}${CFG.author ? ' · ' + esc(CFG.author) : ''}</div>`;
 }
 /* Adresse en ligne de l'appli : saisie une fois dans l'espace enseignant (ou prévue dans activite.js),
    transmise aux tablettes élèves avec la leçon → QR à scanner pour installer l'appli sur une autre tablette */
@@ -1137,12 +1132,9 @@ const appURL = () => ROOT.appUrl || CFG.url || '';
 const appQRImg = (size=6) => { const qr = qrcode(0, 'M'); qr.addData(appURL()); qr.make(); return qr.createDataURL(size, 16); };
 function appQRCard(){
   if (!window.qrcode) return '';
-  if (!appURL()) return `<div class="card app-qr empty"><span class="ico-big">📲</span><div><b>QR d'accès à l'application</b>
-    <div class="muted">Saisissez une fois l'adresse en ligne de l'appli (La Forge, GitHub Pages…) : un QR code sera créé pour que les tablettes élèves l'ouvrent et l'installent.</div>
-    <button class="btn primary small" data-action="setAppUrl">✎ Saisir l'adresse de l'appli</button></div></div>`;
+  if (!appURL()) return `<div class="card app-qr empty"><span class="ico-big">📲</span>${icoBtn('✎', 'Saisir l\'adresse en ligne de l\'appli', 'data-action="setAppUrl"')}</div>`;
   return `<div class="card app-qr"><img src="${appQRImg(5)}" alt="QR d'accès à l'application" data-action="appQR">
-    <div><b>📲 Accès à l'application</b><div class="muted">Scannez avec l'appareil photo d'une tablette pour ouvrir l'appli, puis « Ajouter à l'écran d'accueil ».</div>
-      <div class="app-url">${esc(appURL())}</div><div class="btn-row"><button class="btn small" data-action="appQR">🔍 Agrandir</button>${isProf() ? '<button class="btn small ghost" data-action="setAppUrl">✎ Modifier l\'adresse</button>' : ''}</div></div></div>`;
+    <div><b>📲</b><div class="app-url">${esc(appURL())}</div><div class="btn-row">${icoBtn('🔍', 'Agrandir', 'data-action="appQR"')}${isProf() ? icoBtn('✎', 'Modifier l\'adresse', 'data-action="setAppUrl"') : ''}</div></div></div>`;
 }
 function pinPad(onOk, title='🔒 Code enseignant'){
   let code = '';
@@ -1183,8 +1175,7 @@ function profClassement(){
   return `<div class="card"><div class="btn-row"><b>Saisie</b>${FIELDS.map(f => `<button class="chip ${f === F ? 'on' : ''}" data-action="clF" data-f="${f.id}">${esc(f.label)}</button>`).join('')}</div>
     ${SEANCE ? '' : `<div class="btn-row" style="margin-top:8px"><b>Classer selon</b>${[['l', 'la leçon ' + n], ['b', 'la meilleure leçon du cycle'], ['p', 'le progrès']].map(([k, l]) => `<button class="chip ${mode === k ? 'on' : ''}" data-action="clM" data-m="${k}">${l}</button>`).join('')}</div>`}</div>
     ${groupChips(g, 'clG')}
-    <div class="card"><ol class="rank">${R.map((x, i) => { const pos = rows.indexOf(x); return `<li class="${pos < 3 ? 'top' : ''}"><span class="rk">${pos < 3 ? medal[pos] : pos + 1}</span>${band(x.s.id)}<b>${esc(nameOf(x.s.id))}</b><span class="rv">${mode === 'p' ? (x.v >= 0 ? '+' : '') : ''}${fmtF(F, x.v)}</span></li>`; }).join('') || '<li class="muted">Pas encore de résultats.</li>'}</ol>
-    <p class="muted small">À utiliser avec discernement : le classement par progrès valorise l'investissement de chacun.</p></div>`;
+    <div class="card"><ol class="rank">${R.map((x, i) => { const pos = rows.indexOf(x); return `<li class="${pos < 3 ? 'top' : ''}"><span class="rk">${pos < 3 ? medal[pos] : pos + 1}</span>${band(x.s.id)}<b>${esc(nameOf(x.s.id))}</b><span class="rv">${mode === 'p' ? (x.v >= 0 ? '+' : '') : ''}${fmtF(F, x.v)}</span></li>`; }).join('') || '<li class="muted">Pas encore de résultats.</li>'}</ol></div>`;
 }
 
 /* =====================================================================
@@ -1248,12 +1239,11 @@ function profGroupes(){
   const ag = UI.ag = UI.ag || { mode:'het', vary:true, mix: CFG.sexe, f: (CRIT_F[0] || TFIELDS[0] || FIELDS[0] || {}).id };
   const nF = S.students.filter(s => s.sx === 'F').length, nG = S.students.filter(s => s.sx === 'G').length;
   const M = [['het', '⚖️ Hétérogènes', 'Niveaux mélangés dans chaque groupe'], ['need', '🎯 Par besoin', CRIT_F.length ? 'Même critère à retravailler ensemble' : 'Niveaux proches ensemble'], ['rand', '🎲 Aléatoire', 'Tirage au sort']];
-  return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Nombre de groupes (= tablettes)</h3>${stepper('nbGroups', G)}</div>
-      <p class="muted">Une tablette par groupe : chaque tablette n'affiche que les élèves de son groupe.</p></div>
+  return `<div class="card"><div class="btn-row spread"><h3 style="margin:0">Nombre de groupes (= tablettes)</h3>${stepper('nbGroups', G)}</div></div>
     ${G > 1 ? `<div class="card strong ag-card"><h3>⚡ Remplissage automatique</h3>
       <div class="ag-modes">${M.map(([k, t, d]) => `<button class="ag-mode ${ag.mode === k ? 'on' : ''}" data-action="agSet" data-k="mode" data-v="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
       ${ag.mode !== 'rand' && FIELDS.length ? `<div class="ag-line"><b>Niveau d'après :</b> ${FIELDS.filter(f => f.type !== 'choice' || true).map(f => `<button class="chip ${ag.f === f.id ? 'on' : ''}" data-action="agSet" data-k="f" data-v="${f.id}">${esc(f.label)}</button>`).join('')}</div>
-        <div class="muted ag-hint">${fieldById(ag.f)?.type === 'criteres' ? 'Niveau = critères réussis à la dernière leçon observée ; « par besoin » regroupe ceux qui ont le même critère à retravailler.' : 'Niveau = rang de l\'élève sur cette saisie (moyenne des leçons). Élève sans résultat : réparti au hasard.'}</div>` : ''}
+        ` : ''}
       ${CFG.sexe ? `<div class="ag-line"><button class="chip ${ag.mix ? 'on' : ''}" data-action="agSet" data-k="mix" data-v="${ag.mix ? 0 : 1}">${ag.mix ? '☑' : '☐'} Mixité F / G équilibrée</button><span class="muted">${nF} F · ${nG} G${S.students.length - nF - nG ? ` · <b>${S.students.length - nF - nG} non renseigné(s)</b>` : ''}</span></div>` : ''}
       <div class="ag-line"><button class="chip ${ag.vary ? 'on' : ''}" data-action="agSet" data-k="vary" data-v="${ag.vary ? 0 : 1}">${ag.vary ? '☑' : '☐'} Varier : éviter de reformer les mêmes groupes</button><span class="muted">${(S.grpHist || []).length ? S.grpHist.length + ' répartition(s) mémorisée(s)' : 'aucune répartition précédente'}</span></div>
       <button class="btn primary" data-action="agPropose">✨ Proposer ${G} groupes</button></div>` : ''}
@@ -1302,7 +1292,7 @@ function profBilanL(){
   let n = UI.bilN; if (!n) { n = curLesson(); while (n > 1 && !S.students.some(s => res(n, s.id))) n--; }
   const ins = sortedStudents().map(s => ({ s, o: lessonInsight(n, s.id) })), off = ins.filter(x => x.o.at);
   const grp = (k, t, cls, hint) => { const l = ins.filter(x => !x.o.at && x.o[k].length);
-    return `<div class="card bl-col ${cls}"><h3>${t} <span class="muted">· ${l.length}</span></h3><div class="muted bl-hint">${hint}</div>
+    return `<div class="card bl-col ${cls}"><h3>${t} <span class="muted">· ${l.length}</span></h3>
       ${l.map(x => `<div class="bl-it" data-action="stuDetail" data-sid="${x.s.id}">${band(x.s.id)}<b>${esc(nameOf(x.s.id))}</b><span>${x.o[k].map(esc).join(' · ')}</span></div>`).join('') || '<div class="muted">Personne</div>'}</div>`; };
   return `<div class="card strong"><h3>🔎 Bilan de ${SEANCE ? 'la séance' : 'la leçon ' + n}</h3>
       ${SEANCE || UI.profTab === 'fin' ? '' : `<div class="lchips">${Array.from({ length:S.settings.nbLessons }, (_, i) => i + 1).map(k => `<button class="chip ${k === n ? 'on' : ''}" data-action="bilN" data-n="${k}">${k}</button>`).join('')}</div>`}
@@ -1363,8 +1353,8 @@ const frTabName = () => FRS.length === 1 ? FRS[0].nom : 'Fils rouges';
 /* Carte de choix (Paramètres du cycle) : utiliser ou non chaque fil */
 function frChoiceCard(){
   const L = CFG.filsRouges.filter(fr => fr.actif); if (!L.length) return '';
-  return `<div class="card"><h3>🧶 Fils du cycle</h3><p class="muted">Choisissez les fils suivis avec cette appli. Le choix est envoyé aux tablettes élèves avec le QR de la ${LECON}.</p>
-    ${L.map(fr => { const on = !ROOT.frOff.includes(fr.id); return `<div class="form-row"><span>${yarnIcon(fr, 22)} <b>${esc(fr.nom)}</b><br><small class="muted">${esc(fr.explication || '')}</small></span>
+  return `<div class="card"><h3>🧶 Fils du cycle</h3>
+    ${L.map(fr => { const on = !ROOT.frOff.includes(fr.id); return `<div class="form-row"><span>${yarnIcon(fr, 22)} <b>${esc(fr.nom)}</b><br></span>
       <button class="btn small ${on ? 'green' : ''}" data-action="frToggle" data-fr="${fr.id}">${on ? '✓ Utilisé' : 'Non utilisé'}</button></div>`; }).join('')}</div>`;
 }
 const lvFromPct = (p, s) => p >= s[2] ? 4 : p >= s[1] ? 3 : p >= s[0] ? 2 : 1;
@@ -1423,7 +1413,7 @@ function frStrip(sid){ return FRS.filter(fr => isProf() || fr.eleve !== false).m
 function profFilRouge(){
   if (!FRS.length) return '<div class="card">Aucun fil suivi : activez-les dans « Paramètres du cycle ».</div>';
   return `<div class="card strong"><h3>${FRS.map(fr => yarnIcon(fr, 26)).join(' ')} ${esc(frTabName())}</h3>
-      ${FRS.map(fr => `<div class="comp-legend"><b>${yarnIcon(fr, 18)} ${esc(fr.nom)}</b> · ${esc(fr.explication || '')}</div>`).join('')}
+      ${FRS.map(fr => `<div class="comp-legend"><b>${yarnIcon(fr, 18)} ${esc(fr.nom)}</b></div>`).join('')}
       <div class="comp-legend">${[1, 2, 3, 4].map(k => `${compDot(k)} ${COMP_LV[k].n}`).join(' · ')} · ${compDot(null, 3)} proposé par l'appli · ${compDot(null)} non évalué</div></div>
     ${groupChips(UI.frG ?? null, 'frG')}
     <div class="tiles">${sortedStudents().filter(s => UI.frG == null || (s.grp || 0) === UI.frG).map(s => { const all = FRS.every(fr => frFinal(fr, s.id));
@@ -1505,7 +1495,7 @@ function obsCard(n, sid){
   if (!CFG.evalObs || !on('obs')) return '';
   const g = student(sid)?.grp || 0, o = res(n, sid)?.v?._obs || {}, hp = habitualPartner(sid);
   const mates = sortedStudents().filter(s => s.id !== sid && (s.grp || 0) === g && !isOff(attOf(n, s.id))).sort((a, b) => (b.id === hp) - (a.id === hp));
-  return `<div class="card field-card"><h3>👀 Mon observateur</h3><div class="muted help">Qui t'a observé aujourd'hui ? ${hp ? '⭐ = ton partenaire habituel' : ''}</div>
+  return `<div class="card field-card"><h3>👀 Mon observateur</h3><div class="help-q">👀 ?</div>
     <div class="choices">${mates.map(s => `<button class="ch ${o.by === s.id ? 'on' : ''}" data-action="obsBy" data-by="${s.id}" ${o.by === s.id ? 'style="background:var(--navy);border-color:var(--navy);color:#fff"' : ''}>${s.id === hp ? '⭐ ' : ''}${esc(nameOf(s.id))}</button>`).join('') || '<span class="muted">Personne d\'autre dans le groupe.</span>'}</div>
     ${o.by ? `<div class="muted help" style="margin-top:10px">${esc(CFG.evalObs.label)}</div><div class="choices">${CFG.evalObs.opts.map(x => `<button class="ch ${o.lv === x.v ? 'on' : ''}" data-action="obsLv" data-v="${x.v}" style="${o.lv === x.v ? `background:${x.c};border-color:${x.c};color:${darkTxt(x.c) ? '#0A1633' : '#fff'}` : `border-color:${x.c}`}">${esc(x.l)}</button>`).join('')}</div>` : ''}</div>`;
 }
@@ -1518,7 +1508,7 @@ function rattrapCard(){
   if (SEANCE || curLesson() < 2) return '';
   const R = UI.rt = UI.rt || { n: curLesson() - 1, ids: [] };
   const abs = sortedStudents().filter(s => attOf(R.n, s.id) === 1);
-  return `<div class="card rt-card"><h3>🔁 Rattrapage d'une leçon antérieure</h3><p class="muted">Pour un élève absent : sa tablette reçoit uniquement la leçon choisie, il fait ses essais, puis renvoie ses saisies comme d'habitude.</p>
+  return `<div class="card rt-card"><h3>🔁 Rattrapage d'une leçon antérieure</h3>
     <div class="lchips"><b>Leçon</b>${Array.from({ length:curLesson() - 1 }, (_, i) => i + 1).map(l => `<button class="chip ${R.n === l ? 'on' : ''}" data-action="rtL" data-n="${l}">${l}</button>`).join('')}</div>
     <div class="lchips"><b>Élève(s)</b>${(abs.length ? abs : sortedStudents()).map(s => `<button class="chip ${R.ids.includes(s.id) ? 'on' : ''}" data-action="rtS" data-sid="${s.id}">${esc(nameOf(s.id))}${attOf(R.n, s.id) === 1 ? ' · absent' : ''}</button>`).join('')}
       ${abs.length ? `<button class="chip ghost" data-action="rtAll">Tous les élèves</button>` : ''}</div>
@@ -1528,7 +1518,7 @@ function rattrapCard(){
 /* ---------- Paramètres libres, fonctions affichées, nouveau cycle ---------- */
 function paramsCard(){
   if (!CFG.parametres.length) return '';
-  return `<div class="card"><h3>⚙️ Réglages de l'activité</h3><p class="muted">Vos propres valeurs (elles servent aux calculs et partent vers les tablettes avec le QR de la ${LECON}).</p>
+  return `<div class="card"><h3>⚙️ Réglages de l'activité</h3>
     ${CFG.parametres.map(p => `<div class="form-row"><span>${esc(p.label)}</span><span class="row"><input type="number" class="param-in" data-p="${p.id}" step="${p.step}" ${p.min != null ? `min="${p.min}"` : ''} ${p.max != null ? `max="${p.max}"` : ''} value="${paramVal(p)}"> <b>${esc(p.unit)}</b></span></div>`).join('')}</div>`;
 }
 const HIDEABLE = () => [
@@ -1537,10 +1527,10 @@ const HIDEABLE = () => [
   CFG.evalObs && ['obs', '👀 Évaluation de l\'observateur par le pratiquant'], CFG.video && ['video', '🎥 Vidéo différée des passages'] ].filter(Boolean);
 function displayCard(){
   const L = HIDEABLE(); if (!L.length) return '';
-  return `<div class="card"><h3>👁 Fonctions affichées</h3><p class="muted">Masquez ce qui ne sert pas cette année (rien n'est effacé). Envoyé aux tablettes avec le QR de la ${LECON}.</p>
+  return `<div class="card"><h3>👁 Fonctions affichées</h3>
     ${L.map(([k, l]) => `<div class="form-row"><span>${l}</span><button class="btn small ${on(k) ? 'green' : ''}" data-action="hideT" data-k="${k}">${on(k) ? '✓ Affiché' : 'Masqué'}</button></div>`).join('')}</div>`;
 }
-const newCycleCard = () => SEANCE ? '' : `<div class="card"><h3>🔄 Nouveau cycle</h3><p class="muted">Pour l'année suivante ou une autre classe : crée une classe neuve avec les mêmes réglages (leçons, essais, titres, paramètres, groupes). Les saisies de cette classe restent intactes.</p>
+const newCycleCard = () => SEANCE ? '' : `<div class="card"><h3>🔄 Nouveau cycle</h3>
   <button class="btn" data-action="newCycle">🔄 Nouveau cycle avec les mêmes réglages</button></div>`;
 
 /* ---------- Classe de démonstration ---------- */
@@ -1585,8 +1575,7 @@ function backupReminder(){
   const has = Object.values(ROOT.classes).some(c => Object.keys(c.results || {}).length); if (!has) return '';
   const d = ROOT.lastBackup ? Math.floor((now() - ROOT.lastBackup) / 864e5) : null;
   if (d != null && d < 7) return '';
-  return `<div class="card warn-card"><b>💾 ${d == null ? 'Aucune sauvegarde de vos données pour l\'instant.' : `Dernière sauvegarde il y a ${d} jours.`}</b>
-    <span class="muted">Sans serveur, perdre la tablette = perdre les données.</span><button class="btn small primary" data-action="backup">💾 Sauvegarder maintenant</button></div>`;
+  return `<div class="card warn-card compact-warn"><b>⚠️ 💾 ${d == null ? 'jamais' : d + ' j'}</b>${icoBtn('💾', 'Sauvegarder maintenant', 'data-action="backup"').replace('ico-btn', 'ico-btn primary')}</div>`;
 }
 
 /* =====================================================================
@@ -1600,8 +1589,7 @@ const VD = { stream:null, rec:null, chunks:[], mime:'', url:null, state:'off', s
 const vDelay = () => ROOT.vdelay || VIDEO.delai;
 function vidCard(n, sid){
   if (!VIDEO || !on('video')) return '';
-  return `<div class="card vid-card"><div><b>🎥 Vidéo différée</b><div class="muted small">La tablette filme le passage puis le rejoue ${vDelay()} s après la fin, critères affichés sur la vidéo. Rien n'est enregistré ni envoyé.</div></div>
-    <button class="btn orange" data-action="vidOpen">🎥 Filmer le passage</button></div>`;
+  return `<div class="vid-card">${icoBtn('🎥', 'Filmer le passage (vidéo différée)', 'data-action="vidOpen"').replace('ico-btn', 'ico-btn orange big-ico')}</div>`;
 }
 const vidRoot = () => { let r = document.getElementById('vid-root'); if (!r) { r = document.createElement('div'); r.id = 'vid-root'; document.body.appendChild(r); } return r; };
 /* essai observé : le premier essai dont les critères ne sont pas tous renseignés */
@@ -1711,7 +1699,7 @@ function buildSeance(n, ids){
   });
   const roles = CFG.roles.length ? Object.fromEntries(list.map(s => [s.id, roleIdx(n, s.id)]).filter(x => x[1] != null)) : null;
   return { k:'seance', a:CFG.id, an:CFG.name, cid:S.id, cn:className(), pin:ROOT.pin, nbL:S.settings.nbLessons, cur:n, ng:nbGroups(),
-    L:{ t:L.title, tr:L.tries, ev:L.ev }, st: list.map(s => [s.id, nameOf(s.id), s.grp || 0, ids ? 0 : attOf(n, s.id)]), tg, hist, ro:roles, rt: ids ? 1 : 0,
+    L:{ t:L.title, tr:L.tries, ev:L.ev, fi:L.fiches }, st: list.map(s => [s.id, nameOf(s.id), s.grp || 0, ids ? 0 : attOf(n, s.id)]), tg, hist, ro:roles, rt: ids ? 1 : 0,
     pa: S.params || {}, hd: ROOT.hide || {}, pp: CFG.evalObs ? Object.fromEntries(list.map(s => [s.id, habitualPartner(s.id)]).filter(x => x[1])) : null,
     frs: FRS.length ? Object.fromEntries(list.map(s => [s.id, Object.fromEntries(FRS.map(fr => [fr.id, Array.from({ length:n - 1 }, (_, i) => { const f = frLesson(fr, i + 1, s.id); return f && f.lv || 0; })]))])) : null,
     bc: (k => k ? bcData(k) : null)(prevBilanLesson(n)), fo: ROOT.frOff || [], u: appURL() || '' };
@@ -1729,7 +1717,7 @@ function applySeance(p){
   Object.assign(S.settings, { className:p.cn, nbLessons:p.nbL, current:p.cur, nbGroups:p.ng || 1 });
   ROOT.pin = p.pin || ROOT.pin;
   S.students = p.st.map(a => ({ id:a[0], disp:a[1], grp:a[2] || 0 }));
-  const L = lesson(p.cur); L.title = p.L.t || ''; L.tries = p.L.tr || CFG.attempts; L.ev = !!p.L.ev;
+  const L = lesson(p.cur); L.title = p.L.t || ''; L.tries = p.L.tr || CFG.attempts; L.ev = !!p.L.ev; if (p.L.fi) L.fiches = p.L.fi; else delete L.fiches;
   L.att = {}; p.st.forEach(a => { if (a[3]) L.att[a[0]] = a[3]; });
   L.role = { ...(p.ro || {}) }; L.roleS = !!p.ro;
   S.targets = p.tg || {}; S.hist = p.hist || {}; S.frs = p.frs || null; S.bc = p.bc || null; ROOT.frOff = p.fo || []; S.params = p.pa || {}; ROOT.hide = p.hd || {}; S.pp = p.pp || null; S.rt = p.rt ? p.cur : null; if (p.u) ROOT.appUrl = p.u; refreshFRS();
@@ -1929,7 +1917,8 @@ const ACT = {
   go: d => go(d.view),
   setRole: d => { ROOT.role = d.r; save(); if (d.r === 'prof') { UI.profUnlocked = true; go('prof', { profTab:'menu' }); } else go('home'); },
   unlock: () => pinPad(() => { ROOT.role = 'prof'; UI.profUnlocked = true; save(); go('prof', { profTab:'menu' }); }),
-  swEleve: () => { if (!isProf()) return go('home'); ROOT.role = 'eleve'; UI.profUnlocked = false; UI.profTab = 'menu'; save(); go('home'); toast('🧒 Interface élève · 🧑‍🏫 Prof pour revenir (code enseignant)', 3000); },
+  swEleve: () => { if (!isProf()) return go('home'); ROOT.role = 'eleve'; UI.profUnlocked = false; UI.profTab = 'menu'; save(); go('home'); toast('🧒'); },
+  swRole: () => isProf() && UI.profUnlocked ? ACT.swEleve() : ACT.swProf(),
   swProf: () => { if (isProf() && UI.profUnlocked) return go('prof', { profTab:'menu' }); ACT.unlock(); },
   lock: () => { UI.profUnlocked = false; go('home'); },
   toEleve: async () => { if (await confirmBox('Passer en tablette élève ?', 'Les données de cette tablette sont conservées. Le code enseignant permet de revenir.', 'Passer en élève')) { ROOT.role = 'eleve'; UI.profUnlocked = false; save(); go('home'); } },
@@ -1946,7 +1935,7 @@ const ACT = {
   delClass: async () => { if (Object.keys(ROOT.classes).length < 2) return toast('Il faut garder au moins une classe');
     if (!(await confirmBox('Supprimer ' + esc(className()) + ' ?', 'Élèves et saisies de cette classe seront effacés.', 'Supprimer', true))) return;
     delete ROOT.classes[S.id]; useClass(Object.keys(ROOT.classes)[0]); save(); rerender(); },
-  pasteStudents: () => { const m = modal(`<h2>Coller une liste d'élèves</h2><p class="muted">Une ligne par élève : NOM Prénom (ou NOM ⇥ Prénom copié depuis un tableur).</p>
+  pasteStudents: () => { const m = modal(`<h2>Coller une liste d'élèves</h2>
       <textarea id="paste-in" rows="10" style="width:100%"></textarea><div class="btn-row spread" style="margin-top:10px"><button class="btn ghost" data-c="x">Annuler</button><button class="btn primary" data-c="ok">Ajouter</button></div>`);
     m.querySelector('[data-c="x"]').onclick = closeModal;
     m.querySelector('[data-c="ok"]').onclick = () => { const rows = m.querySelector('#paste-in').value.split(/\r?\n/).map(l => l.split(/\t|;/)); closeModal(); addStudents(parseStudents(rows)); }; },
@@ -2047,10 +2036,89 @@ document.addEventListener('change', e => { if (e.target.classList && e.target.cl
 /* =====================================================================
    Démarrage
    ===================================================================== */
+/* =====================================================================
+   v1.6 · FICHES D'EXERCICES (config `fiches`) : consultables sur les tablettes, imprimables / PDF.
+   Impression : marges de page à 0 → le navigateur n'ajoute ni adresse, ni titre, ni date, ni numéro ;
+   les marges sont faites par l'appli (lignes vides répétées en haut et en bas de chaque page). Rien dans les en-têtes et pieds.
+   ===================================================================== */
+const ficheById = id => CFG.fiches.find(f => f.id === id);
+function fichesOf(n){ if (!CFG.fiches.length) return []; const L = S.lessons[n];
+  if (L && Array.isArray(L.fiches)) return L.fiches.map(ficheById).filter(Boolean);
+  return CFG.fiches.filter(f => !f.lecons || f.lecons.includes(n)); }
+const fiList = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${esc(x)}</li>`).join('')}</${tag}>` : '';
+function ficheHTML(f){
+  const sec = (ico, t, body) => body ? `<section class="fi-sec"><h2>${ico} ${t}</h2>${body}</section>` : '';
+  const obs = (f.champs || []).map(fieldById).filter(x => x && x.type === 'criteres').map(x => `<table class="fi-tbl"><thead><tr><th>${esc(x.label)}</th>${x.conseils ? '<th>Conseil</th>' : ''}</tr></thead><tbody>
+      ${x.criteres.map((c, i) => `<tr><td>☐ ${esc(c)}</td>${x.conseils ? `<td>${esc(x.conseils[i] || '')}</td>` : ''}</tr>`).join('')}</tbody></table>`).join('');
+  const roles = (f.roles && f.roles.length ? f.roles : []).map(r => typeof r === 'string' ? { n:r } : r);
+  const sch = f.schema ? (String(f.schema).trim().startsWith('<svg') ? f.schema : `<img src="${esc(f.schema)}" alt="">`) : '';
+  return `<article class="fiche">
+    <header class="fi-head"><span class="fi-tag">FICHE</span><h1 class="fi-title">${esc(f.icone)} ${esc(f.titre)}</h1>${f.sousTitre || CFG.sub ? `<div class="fi-sub">${esc(f.sousTitre || CFG.sub)}</div>` : ''}
+      ${f.duree || f.effectif ? `<div class="fi-meta">${f.duree ? `⏱ ${esc(f.duree)}` : ''}${f.effectif ? ` · 👥 ${esc(f.effectif)}` : ''}</div>` : ''}</header>
+    ${sec('🎯', 'But', f.but ? `<p>${esc(f.but)}</p>` : '')}
+    <div class="fi-cols">${sec('🧰', 'Matériel', fiList(f.materiel))}${sec('🗺️', 'Organisation', (f.organisation ? `<p>${esc(f.organisation)}</p>` : '') + (sch ? `<div class="fi-schema">${sch}</div>` : ''))}</div>
+    ${sec('▶️', 'Déroulement', fiList(f.deroulement, 'ol'))}
+    ${sec('🗣️', 'Consignes', fiList(f.consignes))}
+    ${sec('🎭', 'Rôles', roles.length ? `<ul>${roles.map(r => `<li><b>${esc(r.n)}</b>${r.d ? ' : ' + esc(r.d) : ''}</li>`).join('')}</ul>` : '')}
+    ${sec('✅', 'Critères de réussite', fiList(f.reussite))}
+    ${sec('👀', 'Observer', obs)}
+    ${f.variantes.moins.length || f.variantes.plus.length ? `<section class="fi-sec"><h2>↕️ Variantes</h2><div class="fi-cols"><div><h3>➖ Plus facile</h3>${fiList(f.variantes.moins)}</div><div><h3>➕ Plus difficile</h3>${fiList(f.variantes.plus)}</div></div></section>` : ''}
+    ${sec('🛡️', 'Sécurité', fiList(f.securite))}
+  </article>`;
+}
+function printFiches(list){
+  if (!list.length) return;
+  let r = document.getElementById('print-root'); if (!r) { r = document.createElement('div'); r.id = 'print-root'; document.body.appendChild(r); }
+  r.innerHTML = list.map(f => `<table class="prt"><thead><tr><td class="prt-m"></td></tr></thead><tbody><tr><td class="prt-b">${ficheHTML(f)}</td></tr></tbody><tfoot><tr><td class="prt-m"></td></tr></tfoot></table>`).join('');
+  document.body.classList.add('printing');
+  const back = () => { window.removeEventListener('afterprint', back); document.body.classList.remove('printing'); };
+  window.addEventListener('afterprint', back); setTimeout(() => window.print(), 50);
+}
+function openFiches(n, id){
+  const list = n ? fichesOf(n) : CFG.fiches; if (!list.length) return toast('📖 —');
+  let cur = (id && ficheById(id)) || list[0];
+  const paint = () => {
+    const m = modal(`<div class="fi-bar no-print">${list.length > 1 ? `<div class="choices">${list.map(f => `<button class="chip ${f === cur ? 'on' : ''}" data-fi="${esc(f.id)}">${esc(f.icone)} ${esc(f.titre)}</button>`).join('')}</div>` : '<span></span>'}
+      <div class="btn-row">${icoBtn('🖨', 'Imprimer / PDF', 'data-fp="1"')}${list.length > 1 ? icoBtn('🖨📚', 'Imprimer toutes les fiches', 'data-fp="all"') : ''}${icoBtn('✕', 'Fermer', 'data-close')}</div></div>${ficheHTML(cur)}`, { wide:true });
+    m.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => { cur = ficheById(b.dataset.fi); paint(); });
+    m.querySelector('[data-close]').onclick = closeModal;
+    m.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => printFiches(b.dataset.fp === 'all' ? list : [cur]));
+  };
+  paint();
+}
+function profFiches(){
+  return `<div class="btn-row">${icoBtn('🖨📚', 'Imprimer toutes les fiches', 'data-action="fichesPrint"').replace('ico-btn', 'ico-btn primary')}</div>
+    <div class="fi-grid">${CFG.fiches.map(f => `<button class="hub-btn" data-action="fiches" data-id="${esc(f.id)}"><span class="ico">${esc(f.icone)}</span><b>${esc(f.titre)}</b>${f.lecons ? `<span class="hb-badge">${f.lecons.join(' · ')}</span>` : ''}</button>`).join('')}</div>`;
+}
+Object.assign(ACT, {
+  fiches: d => openFiches(d.n ? +d.n : (isProf() && UI.profUnlocked ? null : curLesson()), d.id),
+  fichesPrint: () => printFiches(CFG.fiches),
+  ficheLesson: d => { const L = lesson(curLesson()); const ids = fichesOf(curLesson()).map(f => f.id);
+    L.fiches = ids.includes(d.id) ? ids.filter(x => x !== d.id) : [...ids, d.id]; save(); rerender(); },
+});
+
+/* v1.6 · règle permanente « pas de texte sur les boutons » : un bouton qui commence par une icône ne garde que l'icône ;
+   le texte devient son nom (aria-label / title). Vaut pour tout le socle, outils.js et les specifique.js.
+   Exceptions : class="keep-txt", boutons sans icône (Annuler, prénoms…), valeurs courtes (« 5 s », « ✓ »). */
+const IC_RE = /^((?:\p{Extended_Pictographic}|[✓✔✎↺↻▶◀■●⏯⏸⏹＋−➜⌫✕☰▦⌂★☆⚑])(?:️|‍\p{Extended_Pictographic}|\p{Extended_Pictographic})*)\s+(\S.{2,})$/u;
+function iconify(root){
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('button.btn:not(.keep-txt):not([data-ic]), label.btn:not(.keep-txt):not([data-ic]), a.btn:not(.keep-txt):not([data-ic])').forEach(b => {
+    b.dataset.ic = '1';
+    if (b.querySelector('*:not(input):not(br)')) return;
+    const tn = [...b.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()); if (tn.length !== 1) return;
+    const m = tn[0].textContent.trim().match(IC_RE); if (!m) return;
+    if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', m[2]); if (!b.title) b.title = m[2];
+    tn[0].textContent = m[1]; b.classList.add('ico-btn');
+  });
+}
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) iconify(n.parentNode || n); })))
+  .observe(document.documentElement, { childList:true, subtree:true });
+
 window.addEventListener('DOMContentLoaded', function init(){   // après le chargement de outils.js
   const r = document.documentElement.style; r.setProperty('--navy', CFG.color); r.setProperty('--orange', CFG.accent);
   document.title = CFG.name; const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = CFG.color;
-  $('#signature').innerHTML = CFG.author ? `<b>${esc(CFG.author)}</b> · N'EPS` : 'N\'EPS';
+  $('#signature').innerHTML = `<span>by</span> <b>${esc(CFG.author || 'N\'EPS')}</b>`;
   $('#app-version').textContent = 'v' + APP_VERSION + (PREVIEW ? ' · aperçu' : '');
   if (ICON !== 'icons/icon-512.png') { const i = document.querySelector('.tb-home img'); if (i) i.src = ICON; }
   if (PREVIEW) UI.profUnlocked = true;   // aperçu dans la Fabrique : pas de code à chaque rechargement

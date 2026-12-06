@@ -1,7 +1,7 @@
 # Kit N'EPS — module pour construire une appli EPS « tablette enseignant ↔ tablettes élèves »
 
-**Version du socle : 1.5.0 (novembre 2026)** — 1.1 : fil rouge / fil bleu activables, QR d'accès à l'appli · 1.2 : bascule Élève / Prof · 1.3 : cahier des charges du présentiel (voir section 1 bis) · 1.3.1 : fusion des saisies case par case (correctif) · 1.4 : vidéo différée d'un passage et miroir différé (repris de RelaisZ, section 1 ter) · 1.5 : navigation enseignant reprise de Musculation 1.9 (section 1 quater) · Quentin Delisle · N'EPS numérique
-Socle issu des applis **Biathlon 5 s** (v8.9.5, avec Gwilherm Rocher) et **Musculation** (v1.5.2).
+**Version du socle : 1.6.0 (décembre 2026)** — 1.1 : fil rouge / fil bleu activables, QR d'accès à l'appli · 1.2 : bascule Élève / Prof · 1.3 : cahier des charges du présentiel (voir section 1 bis) · 1.3.1 : fusion des saisies case par case (correctif) · 1.4 : vidéo différée d'un passage et miroir différé (repris de RelaisZ, section 1 ter) · 1.5 : navigation enseignant reprise de Musculation 1.9 (section 1 quater) · 1.6 : codes du site EPS académique, interface allégée, fiches PDF, mise en ligne GitHub → La Forge (section 1 quinquies) · Quentin Delisle · N'EPS numérique
+Socle issu des applis **Biathlon 5 s** (v8.9.5, avec Gwilherm Rocher), **Musculation** (v1.5.2 ; navigation de la v1.11) et **Demi-fond** (v3.0).
 
 > **Pour Claude.** Quand Quentin t'envoie ce kit (zip, dossier connecté ou pièce jointe) avec une demande du type
 > « nouvelle appli pour… », suis **exactement** la procédure de la section 4 : lis ce fichier en entier, regarde
@@ -22,7 +22,11 @@ socle/                   une appli complète qui fonctionne telle quelle (exempl
   socle.js               le socle commun (ne pas modifier)
   outils.js              outils de séance (minuteur, intervalles, rotation d'ateliers…)
   styles.css             thème N'EPS (fond clair, bordures épaisses, couleurs franches)
-  sw.js, manifest.webmanifest, .gitlab-ci.yml, icons/, lib/ (QR, ZXing, jsQR, Excel)
+  sw.js, manifest.webmanifest, icons/, lib/ (QR, ZXing, jsQR, Excel)
+  deploiement/             pages.yml (test sur GitHub Pages) · forge.yml (copie vers La Forge, groupe N'EPS) ;
+                           recopiés dans .github/workflows/ par publier.cmd (Claude ne peut pas écrire dans .github)
+  .gitlab-ci.yml           publication sur les Pages de La Forge
+  publier.cmd, README.md   mise en ligne en un double-clic · réglages à faire une seule fois
 outils-claude/test-appli.js   test automatique de bout en bout (Playwright)
 ```
 
@@ -31,7 +35,7 @@ outils-claude/test-appli.js   test automatique de bout en bout (Playwright)
 | Besoin | Dans le socle |
 |---|---|
 | Prénom seul, initiale si doublon | `computeNames` : « Léa », « Léa M. » si deux Léa, nom complet si l'initiale ne suffit pas |
-| Classe de démonstration | Export & sauvegarde → « 🧪 Créer la classe de démonstration » (18 élèves fictifs, F/G, résultats, cibles, notes d'observateur) |
+| Classe de démonstration | Préparer le cycle → onglet 🧪 (v1.6) (18 élèves fictifs, F/G, résultats, cibles, notes d'observateur) |
 | Masquer / afficher des fonctions | Paramètres du cycle → « Fonctions affichées » : piliers, cibles, rôles, outils élèves, graphiques, évaluation de l'observateur (+ fils rouge / bleu) ; transmis aux tablettes |
 | Réutiliser le cycle | Paramètres du cycle → « 🔄 Nouveau cycle avec les mêmes réglages » (liste vide ou mêmes élèves) |
 | Sauvegarde | fichier **.neps** compressé et brouillé (lisible seulement par l'appli, ce n'est pas un chiffrement) ; ancien .json accepté ; **rappel** dans le menu si jamais sauvegardé ou plus de 7 jours |
@@ -75,6 +79,18 @@ restent modifiables et les QR des retardataires sont acceptés ; « ↺ Remettre
 Code : `PSECT` (rubriques), `PTABS` (outils), `lessonStatus`, `profHub`, `profFin`, `flowNext` dans `d_views.js` ; actions `openLesson`, `endLesson`.
 Ajouter un outil dans un `specifique.js` : une entrée dans `PTABS`, son nom dans la liste `tabs` de la bonne rubrique de `PSECT`, sa vue dans `viewProf`.
 
+### 1 quinquies. Version 1.6 : allure académique, interface allégée, fiches, mise en ligne (Musculation 1.11 · Demi-fond 3.0)
+
+| Besoin | Dans le socle |
+|---|---|
+| Codes du site EPS académique | bleu `#204DB9` (`color`), vert `#2C9468` (`accent`), dégradé vert `#5EBA92 → #DCF1E6`, **fond vert très léger** `#F0F7F3` ; bandeau de rubrique en dégradé vert, titre blanc en capitales, **équerres blanches** (comme les bandeaux « Éducation physique et sportive ») ; fiches façon « Tutoriel Web'EPS » (cadre bleu, étiquette noire, titre dans un cadre blanc) ; signature « *by* Auteur » en surépaisseur |
+| Bascule élève ⇄ prof | **un seul bouton toujours visible** en haut à droite, sur tous les écrans : visage actuel ➜ visage cible (🧑‍🏫 ➜ 🧒 / 🧒 ➜ 🧑‍🏫) ; vers le prof avec le code enseignant |
+| Pas de texte sur les boutons | règle automatique `iconify` : tout bouton qui commence par une icône ne garde que l'icône, le texte devient son nom (`aria-label`, `title`). Vaut aussi pour `outils.js` et `specifique.js`. Exceptions : `class="keep-txt"`, boutons sans icône (Annuler, prénoms), valeurs courtes. Seuls les gros boutons de rubrique et d'outils gardent icône + nom court, **sans sous-titre** |
+| Pas de texte explicatif | aucune phrase d'aide, d'astuce ou de légende « à quoi ça sert » ; les nombres et états passent par des icônes (👥 18 · 📥 16/18 · 📝 ▶️ ✅) |
+| Structure légère | **menu** : 🏫 classe · 🛠 Préparer le cycle (bloc d'administration) · 📅 Mes leçons · 📥 Récupérer les saisies · 📊 Suivi et bilans · QR d'accès. **🧰 Ma leçon** (bloc de gestion) : 🏗️ Structure de la leçon → ✅ Appel → 🎭 Rôles → 📲 Envoyer → ✍️ Saisie manuelle → 📥 Récupérer → 🏁 Bilan ; ⏱ outils et 📖 fiches dans le bandeau ; onglets en icônes ; bouton suivant « icône ➜ ». Préparer : 👥 ⚙️ 🎨 🎯 📖 🧪 (la classe de démonstration est un onglet) |
+| Fiches d'exercices | clé `fiches` : 📖 sur l'accueil élève et dans le bandeau de la leçon, onglet 📖 dans Préparer ; 🖨 une fiche ou toutes → **PDF sans rien dans les en-têtes et pieds de page** (`@page { margin:0 }`, marges faites par l'appli). Leçons concernées : `lecons` ou choix de l'enseignant dans 🏗️ Structure de la leçon (transmis aux tablettes) |
+| Mise en ligne | GitHub → La Forge : `publier.cmd` (commit + push) → `.github/workflows/pages.yml` (version de test GitHub Pages) + `forge.yml` (copie sur `forge.apps.education.fr/n-eps/<projet>`) → `.gitlab-ci.yml` (en ligne sur `n-eps.forge.apps.education.fr/<projet>/`). Réglages une seule fois : voir `README.md` |
+
 **Fixe (socle)** — repris des applis existantes, identique d'une appli à l'autre :
 
 | Élément | Où | Résumé |
@@ -113,6 +129,7 @@ Ajouter un outil dans un `specifique.js` : une entrée dans `PTABS`, son nom dan
 | `evalObs` | `{ label, opts? }` ou absent | évaluation de l'observateur par le pratiquant. |
 | `grade` | `{ on, total, items[] }` | note : `{ field, from, pts, table:[[valeur, points]…] }` ; `field:'fr:ID'` = niveau final d'un fil rouge. `from` : `best`, `mean`, `last`, `prog`, `cible`. |
 | `video` | `{ delai:5, ralenti:0.5 }` ou absent | vidéo différée d'un passage (v1.4) : délai avant relecture (s), vitesse du ralenti. Absent = pas de vidéo. |
+| `fiches[]` | `{ id, titre, icone, lecons, duree, effectif, but, materiel[], organisation, schema, deroulement[], consignes[], roles[], reussite[], champs[], variantes:{ moins[], plus[] }, securite[] }` | fiches d'exercices (v1.6) ; `champs` = saisies `criteres` dont les critères et conseils sont ajoutés (👀 Observer) ; `schema` = image ou `<svg>` |
 | `tools` | `timer, chrono, interval, rotation, tirage, equipes, score, tours, miroir` | outils de séance (`on`, `el` = aussi tablettes élèves, paramètres ; `miroir:{ delai }`). |
 
 **Saisies (`fields[]`)** — `{ id, label, type, per, agg, better, target, min, max, step, unit, dec, help }`
@@ -157,12 +174,12 @@ mot pour mot depuis les textes officiels**, jamais reformulées.
 |---|---|
 | **1. Le projet** | APSA / champ d'apprentissage / niveau (→ `name`, `sub`) · une seule leçon ou un cycle, combien de leçons (→ `mode`, `lessons`) · auteurs pour la signature (→ `author`) · adresse en ligne déjà connue ? sinon elle sera saisie dans l'appli (→ `url`) |
 | **2. La forme de pratique** | Que fait l'élève et que mesure-t-on ? (une saisie par mesure → `fields`) · quelles valeurs l'enseignant doit-il pouvoir régler lui-même (longueur de piste, charge, durée…) (→ `parametres`) · pour chaque mesure : molette / compteur / chrono / nombre / choix (→ `type`, `min`, `max`, `unit`) · combien d'essais et que retient-on (→ `attempts`, `per`, `agg`) · un calcul automatique ? total, vitesse, % (→ `calc`) |
-| **3. L'observation et le feedback** | Des critères observés par un élève ? (→ `criteres`) · lesquels, rattachés à quel pilier / AFL (textes cités tels quels) · qui observe, par essai ou par leçon · un conseil par critère non réussi ? des liens vers des ressources (diaporama, vidéo, situation de remédiation) (→ `conseils`, `ressource`, `ressources`) · des saisies évaluées aussi par l'enseignant pour voir l'écart (→ `double`) · **vidéo différée** : filmer le passage et le revoir quelques secondes après avec les critères incrustés ? délai (→ `video`) ; miroir différé en continu (→ `tools.miroir`) |
+| **3. L'observation et le feedback** | Des critères observés par un élève ? (→ `criteres`) · lesquels, rattachés à quel pilier / AFL (textes cités tels quels) · qui observe, par essai ou par leçon · un conseil par critère non réussi ? des liens vers des ressources (diaporama, vidéo, situation de remédiation) (→ `conseils`, `ressource`, `ressources`) · des saisies évaluées aussi par l'enseignant pour voir l'écart (→ `double`) · **vidéo différée** : filmer le passage et le revoir quelques secondes après avec les critères incrustés ? délai (→ `video`) ; miroir différé en continu (→ `tools.miroir`) · **fiches d'exercices** : Claude **propose toujours** une fiche par exercice (but, matériel, organisation + schéma, déroulement, consignes, rôles, critères de réussite, variantes, sécurité), à valider (→ `fiches`) |
 | **4. Cibles et projet** | Une cible par élève ? sur quelle saisie (→ `target`) · comment la fixer : meilleure perf. de la leçon 1, moyenne, à la main · que montre-t-on à l'élève sur sa tablette (cible, leçon précédente, pelote) |
 | **5. La classe** | Nombre de groupes / tablettes (→ `maxGroups`) · groupes auto : hétérogènes, par besoin, aléatoire ; niveau d'après quelle saisie ; mixité F/G (→ `sexe`) · rôles tournants (→ `roles`, `rotate`) · le pratiquant évalue-t-il son observateur ? (→ `evalObs`) |
 | **6. Fil rouge et fil bleu** | **Utilise-t-on le fil rouge ? le fil bleu ?** (choix multiple : les deux / fil rouge seul / fil bleu seul / aucun → `actif`) · si fil rouge (investissement) : quelle règle (cible, critères, complétude, prof) et sur quelle saisie · si fil bleu (méthodo : organisation, échauffement, carnet, rôle d'observateur…) : saisie notée par l'observateur, critères méthodo, ou niveau donné par le prof · visibles par l'élève ? · comptent-ils dans la note ? |
 | **7. Bilans et note** | Note ? sur combien, éléments et barèmes (→ `grade`) · leçons d'évaluation · bilan projeté à la classe en début de leçon (critères) |
-| **8. Outils, affichage et allure** | Quelles fonctions masquer par défaut (l'enseignant peut ensuite les réafficher) · outils de séance (minuteur, intervalles, rotation d'ateliers, tirage, équipes, score, compteur de tours, miroir différé) et lesquels sur les tablettes élèves (→ `tools`) · couleurs · icône : banque APSA (`Repository Conception/banque/apsa`), picto, logo fourni |
+| **8. Outils, affichage et allure** | Quelles fonctions masquer par défaut (l'enseignant peut ensuite les réafficher) · outils de séance (minuteur, intervalles, rotation d'ateliers, tirage, équipes, score, compteur de tours, miroir différé) et lesquels sur les tablettes élèves (→ `tools`) · couleurs (par défaut celles du site EPS académique) · icône : banque APSA (`Repository Conception/banque/apsa`), picto, logo fourni |
 
 Si une réponse fait apparaître un besoin **hors du socle** (ex. plan de terrain interactif, tableau de match, carnet de
 musculation avec charges calculées), le dire tout de suite et proposer un `specifique.js` (section 5).
@@ -177,11 +194,12 @@ musculation avec charges calculées), le dire tout de suite et proposer un `spec
 4. **Écrire `activite.js`** (nouvel `id` = nom-court + 4 caractères, version `1.0.0`).
 5. **Adapter** : `<title>`, `description`, `theme-color`, `apple-mobile-web-app-title` dans `index.html` ; `manifest.webmanifest` ;
    `CACHE` dans `sw.js` (`<id>-v<version>`) ; icônes `icons/icon-180.png`, `icon-192.png`, `icon-512.png` (picto APSA sur
-   fond couleur principale + cadre d'accent, ou logo fourni) ; `README.md` de l'appli (déroulement d'une leçon).
+   fond couleur principale + cadre d'accent, ou logo fourni) ; `README.md` de l'appli (nom du projet La Forge dans le tableau des réglages).
 6. **Tester** : servir le dossier (`python3 -m http.server 8770`) puis `node outils-claude/test-appli.js http://localhost:8770/index.html`
    (doit finir par « ✅ Aucune erreur JavaScript ») ; regarder les captures (menu, saisie élève, bilans, fils rouges).
-7. **Livrer** dans le dossier de Quentin + résumer en quelques lignes ; rappeler la mise en ligne (La Forge avec
-   `.gitlab-ci.yml`, ou GitHub Pages) et que **toute mise à jour = version + CACHE augmentés**.
+7. **Livrer** dans le dossier de Quentin **prêt à pousser sur GitHub** (`deploiement/` : jamais directement dans `.github`, dossier protégé, `.gitlab-ci.yml`, `publier.cmd`, `.gitattributes`,
+   `.nojekyll`, `README.md`), + les fiches en PDF si demandé ; résumer en quelques lignes. Toutes les applis vont sur **La Forge, groupe N'EPS**,
+   via GitHub. **Toute mise à jour = `version` et `CACHE` augmentés**, puis `publier.cmd`.
 
 ---
 
@@ -192,7 +210,7 @@ Créer `specifique.js`, chargé **après** `socle.js` et `outils.js` dans `index
 ```js
 /* Ajouter un onglet dans l'espace enseignant */
 PTABS.carnet = { n:'Carnet d\'entraînement', ico:'📒' };
-PSECT[3][1].splice(1, 0, 'carnet');                 // section « Bilans », 2e position
+PSECT.bilans.tabs.splice(1, 0, 'carnet');           // rubrique « Suivi et bilans » (prep · jour · bilans), 2e position
 const _viewProf = viewProf;
 viewProf = () => UI.profTab === 'carnet' ? `<div class="card">…</div>` : _viewProf();
 /* Ajouter des actions (boutons data-action="…") */
@@ -214,3 +232,9 @@ Si un besoin revient dans plusieurs applis, il doit entrer dans le socle (nouvel
 - Garder la signature, le logo dans le coin, la version visible.
 - Aucune donnée ne quitte les tablettes (pas de serveur) : rappeler la sauvegarde `.json` en fin de cycle.
 - Ne jamais changer `id` d'une appli déjà utilisée ; toute mise en ligne = `version` et `CACHE` augmentés.
+- **Allure** : reprendre au maximum les codes du site EPS académique (bleu, dégradé vert, équerres, fond vert très léger plutôt que blanc).
+- **Bascule élève ⇄ prof toujours visible**, avec une flèche, sur toutes les tablettes et tous les écrans.
+- **Pas de texte sur les boutons** (icônes ; le nom va dans `aria-label` / `title`) et **pas de texte explicatif** pour dire à quoi servent les choses.
+- **Structure initiale légère** : bloc d'administration du cycle + bloc de gestion de la leçon (section 1 quinquies), rien de plus au départ.
+- **Proposer des fiches d'exercices** exportables en PDF, **sans rien dans les en-têtes et pieds de page**.
+- **Mise en ligne** : GitHub (test) → La Forge, groupe N'EPS ; livrer les fichiers prêts (workflows, `publier.cmd`, README).

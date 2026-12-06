@@ -20,6 +20,10 @@ rien n'est enregistré) et miroir différé, outils de séance, signature et log
 **Côté enseignant** (v1.5, comme Musculation) : un menu en trois entrées — Préparer le cycle · Mes leçons (une tuile par leçon,
 qui ouvre les outils de la leçon dans l'ordre : appel → rôles → QR → saisie → récupérer → bilan, avec un bouton « Suivant ») · Suivi et bilans.
 
+**Version 1.6** : couleurs du site EPS académique, bascule élève ⇄ prof toujours visible (🧑‍🏫 ➜ 🧒), boutons en icônes sans texte,
+aucune phrase d'explication, fiches d'exercices imprimables en PDF (rien dans les en-têtes et pieds de page), mise en ligne
+GitHub → La Forge (groupe N'EPS) en un double-clic sur `publier.cmd`.
+
 **Ce qui change** : uniquement `socle/activite.js`. L'exemple fourni est un Biathlon 5 s complet : ouvre
 `socle/index.html` depuis un serveur (ou en ligne) pour le voir fonctionner.
 

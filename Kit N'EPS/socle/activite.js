@@ -11,9 +11,9 @@ window.APP_CONFIG = {
   short: 'Biathlon 5s',              // nom sous l'icône (14 caractères max.)
   sub: 'CA1 · Course de 5 s et lancer long',
   author: 'Quentin Delisle et Gwilherm Rocher',   // signature en bas à droite
-  color: '#0062C4',                  // couleur principale (barre du haut, boutons)
-  accent: '#F59A1B',                 // liseré sous la barre, repères
-  version: '1.2.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
+  color: '#204DB9',                  // bleu du site EPS académique (barre du haut, boutons)
+  accent: '#2C9468',                 // vert du site EPS académique (repères)
+  version: '1.3.0',                  // à augmenter à chaque mise en ligne (sw.js : CACHE)
   url: '',                           // adresse en ligne si on la connaît déjà ; sinon l'enseignant la saisit une fois
                                      // (Espace enseignant → QR d'accès) et un QR est créé pour les tablettes élèves
 
@@ -32,16 +32,14 @@ window.APP_CONFIG = {
      better : 'high' (plus grand = mieux) ou 'low' (temps…)  ·  target : cible par élève
      Dans une formule, {id} désigne une autre saisie : '{spr} + {lan}', 'ARRONDI(500 / {tps} * 3,6 ; 1)'  */
   fields: [
-    { id:'spr', label:'Sprint 5 s (plot atteint)', type:'dial', per:'try', min:0, max:11, step:1, agg:'best', better:'high', target:true,
-      help:'Plot 1 = vitesse réglée par l\'enseignant, +1 km/h par plot.', ressource:{ l:'Vidéo : le départ', u:'https://www.reseau-canope.fr/' } },
-    { id:'lan', label:'Lancer long (plot atteint)', type:'dial', per:'try', min:0, max:8, step:1, agg:'best', better:'high', target:true,
-      help:'Plot 1 à 4 m, un plot tous les 2 m.' },
+    { id:'spr', label:'Sprint 5 s (plot atteint)', type:'dial', per:'try', min:0, max:11, step:1, agg:'best', better:'high', target:true },
+    { id:'lan', label:'Lancer long (plot atteint)', type:'dial', per:'try', min:0, max:8, step:1, agg:'best', better:'high', target:true },
     { id:'tot', label:'Total des points', type:'calc', per:'try', formula:'{spr} + {lan}', agg:'best', dec:0 },
     { id:'vit', label:'Vitesse atteinte au sprint', type:'calc', per:'try', formula:'SI({spr} > 0 ; {vplot1} + {spr} - 1 ; 0)', unit:'km/h', agg:'best', dec:0 },
     { id:'rea', label:'Pilier : réactivité au départ', type:'criteres', per:'lesson',
       criteres:['Pieds décalés derrière la ligne', 'Départ au signal sans hésiter', 'Buste penché sur les premiers appuis'],
       conseils:['Pied fort devant, l\'autre un pied derrière.', 'Écoute le « Prêt… », pars sur le « Go ».', 'Pousse fort, regarde le sol sur les 3 premiers appuis.'] },   // conseil affiché quand le critère est ✗
-    { id:'met', label:'Je m\'organise (méthode)', type:'choice', per:'lesson', double:true, help:'L\'observateur situe l\'organisation du coureur.',   // double : l'enseignant évalue aussi, écart visible
+    { id:'met', label:'Je m\'organise (méthode)', type:'choice', per:'lesson', double:true,   // double : l'enseignant évalue aussi, écart visible
       opts:[ { l:'Insuffisant', v:1, c:'#D0161B' }, { l:'Fragile', v:2, c:'#F07000' }, { l:'Satisfaisant', v:3, c:'#86DC96' }, { l:'Très bon', v:4, c:'#0B4F1C' } ] },
   ],
 
@@ -59,6 +57,35 @@ window.APP_CONFIG = {
      la tablette filme le passage, le rejoue après « delai » secondes avec les critères observés incrustés et cochables ;
      ralenti = vitesse du bouton 🐢. Rien n'est enregistré ni envoyé (la vidéo disparaît en fermant). Supprimer la ligne = pas de vidéo. */
   video: { delai:5, ralenti:0.5 },
+
+  /* ---------- Fiches d'exercices (📖) : consultables sur les tablettes, imprimables en PDF sans en-tête ni pied de page ----------
+     lecons : leçons où la fiche est proposée (absent = toutes ; l'enseignant ajuste dans 🏗️ Structure de la leçon)
+     champs : saisies « criteres » dont les critères et conseils sont ajoutés à la fiche (👀 Observer)
+     schema : image (chemin) ou dessin <svg> */
+  fiches: [
+    { id:'sprint', titre:'Sprint 5 s', icone:'🏃', lecons:[1,2,3,4,5,6,7,8], duree:'15 min', effectif:'groupes de 3',
+      but:'Aller le plus loin possible en 5 secondes, départ au signal.',
+      materiel:['11 plots numérotés (1 à 11)', '1 chronomètre par groupe', 'la tablette du groupe'],
+      organisation:'Ligne de départ, plot 1 à la distance réglée par l\'enseignant, puis un plot tous les mètres.',
+      schema:'<svg viewBox="0 0 400 90" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="90" fill="#F0F7F3"/><line x1="30" y1="20" x2="30" y2="75" stroke="#204DB9" stroke-width="5"/><text x="18" y="88" font-size="11" fill="#204DB9">départ</text>' + Array.from({ length:11 }, (_, i) => `<polygon points="${120 + i * 25},62 ${128 + i * 25},40 ${136 + i * 25},62" fill="#F59A1B"/><text x="${124 + i * 25}" y="78" font-size="10" fill="#13306B">${i + 1}</text>`).join('') + '<text x="50" y="35" font-size="20">🏃</text></svg>',
+      deroulement:['Le starter dit « Prêt… », puis « Go » et lance le chrono.', 'Au bout de 5 s, il siffle : l\'observateur repère le dernier plot dépassé.', 'L\'observateur saisit le plot et coche les critères.', 'On tourne les rôles : 3 essais chacun.'],
+      consignes:['Pieds décalés derrière la ligne', 'Pars sur le « Go », pas avant', 'Cours jusqu\'au coup de sifflet sans ralentir'],
+      roles:[ { n:'Coureur', d:'court 5 s' }, { n:'Observateur', d:'repère le plot, coche les critères' }, { n:'Starter', d:'donne le départ, chronomètre 5 s' } ],
+      reussite:['Atteindre ou dépasser sa cible', 'Les 3 critères du départ réussis'],
+      champs:['rea'],
+      variantes:{ moins:['Départ debout, sans signal', 'Plot 1 plus proche'], plus:['Départ dos à la course', 'Départ au signal visuel'] },
+      securite:['Couloirs séparés de 2 m', 'Zone de décélération libre après le plot 11'] },
+    { id:'lancer', titre:'Lancer long', icone:'🥏', lecons:[1,2,3,4,5,6,7,8], duree:'15 min', effectif:'groupes de 3',
+      but:'Lancer l\'engin le plus loin possible dans la zone.',
+      materiel:['8 plots (4 m, puis tous les 2 m)', '3 engins par groupe', 'la tablette du groupe'],
+      organisation:'Zone de lancer derrière une ligne ; plot 1 à 4 m, un plot tous les 2 m. Ramassage au signal seulement.',
+      deroulement:['Le lanceur lance ses 3 engins, l\'un après l\'autre.', 'L\'observateur repère le plot atteint pour chaque lancer et le saisit.', 'Ramassage au signal, puis on tourne les rôles.'],
+      consignes:['Pied opposé au bras lanceur devant', 'Bras tendu loin derrière', 'Lâcher l\'engin vers le haut'],
+      roles:[ { n:'Lanceur' }, { n:'Observateur', d:'repère et saisit le plot' }, { n:'Ramasseur', d:'ramène les engins au signal' } ],
+      reussite:['Atteindre ou dépasser sa cible', 'Aucun lancer mordu'],
+      variantes:{ moins:['Engin plus léger', 'Lancer à genoux pour travailler le bras'], plus:['Élan de 3 pas', 'Engin plus lourd'] },
+      securite:['Personne dans la zone pendant les lancers', 'Ramassage au signal de l\'enseignant'] },
+  ],
 
   /* ---------- Rôles (rotation automatique dans chaque groupe) ---------- */
   roles: [ { n:'Pratiquant', d:'Je cours et je lance' }, { n:'Observateur', d:'Je repère le plot et les critères' }, { n:'Starter', d:'Je donne le départ et je chronomètre 5 s' } ],
